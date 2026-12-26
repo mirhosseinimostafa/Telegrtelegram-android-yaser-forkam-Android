@@ -2,7 +2,7 @@ name: Android build verification
 
 on:
   push:
-    branches: [master, yaser-premium-custom]
+    branches: [master, yaser-premium-custom, yaser-v7-development]
     paths:
       - '.github/workflows/android-build.yml'
       - '**/*.gradle'
