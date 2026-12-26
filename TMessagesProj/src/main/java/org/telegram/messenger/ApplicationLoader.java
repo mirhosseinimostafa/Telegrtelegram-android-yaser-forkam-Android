@@ -8,7 +8,8 @@
 
 package org.telegram.messenger;
 
-import org.telegram.messenger.simbinding.SimBindController;\nimport org.telegram.messenger.proxy.ProxyPoolRuntime;
+import org.telegram.messenger.simbinding.SimBindController;
+import org.telegram.messenger.proxy.ProxyPoolRuntime;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
