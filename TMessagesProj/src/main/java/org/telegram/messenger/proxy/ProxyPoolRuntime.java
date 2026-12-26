@@ -2,7 +2,7 @@ package org.telegram.messenger.proxy;
 
 import android.content.Context;
 
-import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.AndroidUtilities;\nimport android.os.SystemClock;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
@@ -20,7 +20,7 @@ public final class ProxyPoolRuntime {
     private ProxyPoolController controller;
     private boolean foreground;
     private boolean activeCheckInFlight;
-    private boolean hunterScanInFlight;
+    private boolean hunterScanInFlight;\n    private boolean sourceRefreshInFlight;\n    private long lastSourceRefreshAt;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
@@ -64,12 +64,21 @@ public final class ProxyPoolRuntime {
         if (!foreground || controller == null) return;
 
         // The hunter is independent of automatic proxy activation and runs only in foreground.
-        if (controller.isHunterEnabled() && !hunterScanInFlight) {
+        boolean hunterEnabled = controller.isHunterEnabled();
+        boolean autoEnabled = controller.isAutoEnabled();
+        if (hunterEnabled && !hunterScanInFlight) {
             hunterScanInFlight = true;
             controller.scanSelectedChats((chats, messages, added) -> hunterScanInFlight = false);
         }
-        if (!controller.isAutoEnabled()) {
-            if (controller.isHunterEnabled()) scheduleNext();
+        long now = SystemClock.elapsedRealtime();
+        if ((hunterEnabled || autoEnabled) && !sourceRefreshInFlight
+                && now - lastSourceRefreshAt >= 15 * 60 * 1000L) {
+            sourceRefreshInFlight = true;
+            lastSourceRefreshAt = now;
+            controller.refreshPublicSources((checked, added, failed) -> sourceRefreshInFlight = false);
+        }
+        if (!autoEnabled) {
+            if (hunterEnabled || sourceRefreshInFlight) scheduleNext();
             return;
         }
 
