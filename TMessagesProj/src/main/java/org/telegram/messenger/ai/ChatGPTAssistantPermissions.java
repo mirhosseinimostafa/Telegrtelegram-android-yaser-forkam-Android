@@ -50,6 +50,9 @@ public final class ChatGPTAssistantPermissions {
         if (capability == Capability.SELECTED_CHATS && !granted) {
             editor.remove(SELECTED_DIALOGS);
         }
+        if (capability == Capability.PROXY_HUNTER && !granted) {
+            editor.remove(PROXY_HUNTER_DIALOGS);
+        }
         editor.apply();
     }
 
