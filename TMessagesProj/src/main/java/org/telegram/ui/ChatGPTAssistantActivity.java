@@ -70,6 +70,10 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         });
 
         client = new ChatGPTApiClient(context);
+        signInClient = new ChatGPTSignInWithChatGPT(context);
+        assistantPermissions = new ChatGPTAssistantPermissions(context);
+        contextReader = new TelegramAssistantContextReader(context);
+        planTaskClient = new ChatGPTPlanTaskClient(context);
         conversationId = client.createConversation();
 
         LinearLayout root = new LinearLayout(context);
