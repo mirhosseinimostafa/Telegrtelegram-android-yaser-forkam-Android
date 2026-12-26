@@ -22,6 +22,8 @@ public final class TelegramProxyExtractor {
     private static final Pattern TELEGRAM_LINK = Pattern.compile(
             "(?i)(?:https?://(?:t\\.me|telegram\\.me|telegram\\.dog)/(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg://(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg:(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+)");
     private static final String HOST_PATTERN = "((?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9a-f:]+\\]))";
+    private static final Pattern SOCKS_URI = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_./-])(?:socks5?://)?(?:([^:@\\s|]+):([^@\\s|]+)@)?" + HOST_PATTERN + ":(\\d{1,5})(?=$|[\\s,;|])");
     private static final Pattern HOST_PORT_AUTH = Pattern.compile(
             "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([^:\\s|]+):([^:\\s|]+)(?=$|[\\s,;|])");
     private static final Pattern HOST_PORT_SECRET = Pattern.compile(
@@ -61,6 +63,21 @@ public final class TelegramProxyExtractor {
             String raw = trimTrailingPunctuation(links.group());
             ProxySettings settings = ProxySettings.fromUri(Uri.parse(raw));
             addIfValid(unique, settings, raw, links.start(), links.start() + raw.length());
+        }
+
+        Matcher socksUris = SOCKS_URI.matcher(text);
+        while (socksUris.find()) {
+            String host = normalizeHost(socksUris.group(3));
+            int port = parsePort(socksUris.group(4));
+            if (port <= 0) continue;
+            ProxySettings settings = ProxySettings.builder()
+                    .setType(ProxySettings.Type.SOCKS5)
+                    .setAddress(host)
+                    .setPort(port)
+                    .setUser(socksUris.group(1) == null ? "" : socksUris.group(1))
+                    .setPassword(socksUris.group(2) == null ? "" : socksUris.group(2))
+                    .build();
+            addIfValid(unique, settings, socksUris.group(), socksUris.start(), socksUris.end());
         }
 
         Matcher authenticated = HOST_PORT_AUTH.matcher(text);
