@@ -246,12 +246,13 @@ public final class ChatGPTSignInWithChatGPT {
             record.put("subject", subject);
             record.put("email", claims.optString("email", ""));
             record.put("id_token", idToken);
-            record.put("access_token", tokens.optString("access_token", ""));
-            record.put("refresh_token", tokens.optString("refresh_token", ""));
+            record.put("access_token", accessToken);
+            record.put("refresh_token", refreshToken);
             record.put("token_type", tokens.optString("token_type", "Bearer"));
             record.put("expires_at", System.currentTimeMillis() + tokens.optLong("expires_in", 3600L) * 1000L);
             record.put("scope", scope);
-            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());\n            secureStore.putCredential("siwc_active", clientId);
+            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
+            secureStore.putCredential("siwc_active", clientId);
 
             Profile profile = new Profile(clientId, subject, claims.optString("email", ""), planUsage);
             if (callback != null) callback.onSuccess(profile);
