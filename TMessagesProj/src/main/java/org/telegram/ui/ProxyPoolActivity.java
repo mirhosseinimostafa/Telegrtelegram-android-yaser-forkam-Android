@@ -106,6 +106,46 @@ public class ProxyPoolActivity extends BaseFragment {
             Toast.makeText(getParentActivity(), "دسترسی شکارچی لغو شد", Toast.LENGTH_SHORT).show();
         });
 
+        EditText sourceUrlInput = new EditText(context);
+        sourceUrlInput.setSingleLine(true);
+        sourceUrlInput.setTextSize(14);
+        sourceUrlInput.setHint("نشانی منبع عمومی HTTPS (فقط متن)");
+        root.addView(sourceUrlInput, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        Button addSource = new Button(context);
+        addSource.setText("افزودن منبع عمومی HTTPS");
+        root.addView(addSource, new LinearLayout.LayoutParams(-1, dp(44)));
+        addSource.setOnClickListener(v -> {
+            boolean added = controller.addPublicSource(sourceUrlInput.getText().toString());
+            updateStatus();
+            Toast.makeText(getParentActivity(), added ? "منبع اضافه شد" : "نشانی نامعتبر، تکراری یا سقف ۲۰ منبع پر است",
+                    Toast.LENGTH_LONG).show();
+            if (added) sourceUrlInput.setText("");
+        });
+
+        Button refreshSources = new Button(context);
+        refreshSources.setText("دریافت پروکسی از منابع عمومی");
+        root.addView(refreshSources, new LinearLayout.LayoutParams(-1, dp(44)));
+        refreshSources.setOnClickListener(v -> {
+            refreshSources.setEnabled(false);
+            status.setText("در حال دریافت متن منابع HTTPS...");
+            controller.refreshPublicSources((checked, added, failed) -> {
+                refreshSources.setEnabled(true);
+                updateStatus();
+                Toast.makeText(getParentActivity(), "منبع موفق: " + checked
+                        + " | پروکسی جدید: " + added + " | منبع ناموفق: " + failed,
+                        Toast.LENGTH_LONG).show();
+            });
+        });
+
+        Button clearSources = new Button(context);
+        clearSources.setText("پاک‌کردن فهرست منابع عمومی");
+        root.addView(clearSources, new LinearLayout.LayoutParams(-1, dp(40)));
+        clearSources.setOnClickListener(v -> {
+            controller.clearPublicSources();
+            updateStatus();
+        });
+
         Button check = new Button(context);
         check.setText("آزمایش پروکسی‌های ذخیره‌شده");
         root.addView(check, new LinearLayout.LayoutParams(-1, dp(48)));
