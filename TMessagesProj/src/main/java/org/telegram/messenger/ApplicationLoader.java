@@ -8,7 +8,7 @@
 
 package org.telegram.messenger;
 
-import org.telegram.messenger.simbinding.SimBindController;
+import org.telegram.messenger.simbinding.SimBindController;\nimport org.telegram.messenger.proxy.ProxyPoolRuntime;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
@@ -341,7 +341,7 @@ public class ApplicationLoader extends Application {
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
 
         try {
-            ConnectionsManager.native_setJava(false);
+            ConnectionsManager.native_setJava(false);\n            // Install the last verified automatic proxy before any push/account network work.\n            ProxyPoolRuntime.preflightBeforeNetwork(ApplicationLoader.applicationContext);
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
