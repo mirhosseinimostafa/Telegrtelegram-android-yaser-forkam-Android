@@ -35,17 +35,23 @@ public final class ProxyPoolRuntime {
         runtime.controller = ProxyPoolController.getInstance(context);
         SharedConfig.loadProxyList();
 
-        if (!runtime.controller.isAutoEnabled() || !SharedConfig.isProxyEnabled()) return;
+        // Respect an explicit direct-connection setting. If a proxy is enabled,
+        // install it now before account/push startup can emit Telegram requests.
+        if (!SharedConfig.isProxyEnabled()) return;
         SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
         if (active == null) return;
 
         ProxyPoolRepository.Entry entry = runtime.controller.getRepository().findEntry(active.settings);
-        // A current proxy not in the encrypted automatic pool is a manual user choice.
-        if (entry == null) return;
-        if (entry.available) {
+        // Manual proxies are installed unchanged and never managed by the automatic pool.
+        if (entry == null || entry.available || !runtime.controller.isAutoEnabled()) {
             ConnectionsManager.setProxySettings(true, active.settings);
-        } else {
-            runtime.controller.activateBestHealthyCandidate();
+            return;
+        }
+
+        // A failed automatic proxy is replaced only by a verified reserve. If none
+        // exists, keep the last automatic proxy installed instead of falling back direct.
+        if (!runtime.controller.activateBestHealthyCandidate()) {
+            ConnectionsManager.setProxySettings(true, active.settings);
         }
     }
 
