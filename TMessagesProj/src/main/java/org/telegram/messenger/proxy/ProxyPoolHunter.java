@@ -4,18 +4,19 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.messenger.MessagesController;
 
+import java.util.ArrayList;
 import java.util.Set;
 
 /**
- * Bounded, incremental scanner for chats explicitly selected by the user.
- * Reads message text only; never downloads media or accesses unselected chats.
+ * Bounded incremental scanner for chats explicitly selected for proxy hunting.
+ * It reads message text only, persists pagination cursors, and never downloads
+ * attachments or visits chats outside the separate proxy-hunter allowlist.
  */
 public final class ProxyPoolHunter {
     public interface Listener {
@@ -24,21 +25,21 @@ public final class ProxyPoolHunter {
 
     private static final String PREFS = "yaser_proxy_hunter_cursor";
     private static final int PAGE_SIZE = 100;
-    private final Context context;
+    private static final int MAX_PAGES_PER_CHAT_PER_SCAN = 5;
+
     private final ProxyPoolController controller;
     private final ChatGPTAssistantPermissions permissions;
     private final SharedPreferences cursors;
 
     public ProxyPoolHunter(Context context, ProxyPoolController controller) {
-        this.context = context.getApplicationContext();
+        Context appContext = context.getApplicationContext();
         this.controller = controller;
-        permissions = new ChatGPTAssistantPermissions(this.context);
-        cursors = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        permissions = new ChatGPTAssistantPermissions(appContext);
+        cursors = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public void scanSelectedChats(Listener listener) {
-        if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.PROXY_HUNTER)
-                || !permissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)) {
+        if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.PROXY_HUNTER)) {
             if (listener != null) listener.onFinished(0, 0, 0);
             return;
         }
@@ -47,65 +48,108 @@ public final class ProxyPoolHunter {
             if (listener != null) listener.onFinished(0, 0, 0);
             return;
         }
-        long[] dialogIds = new long[selected.size()];
-        int index = 0;
-        for (Long id : selected) dialogIds[index++] = id;
-        scanNext(dialogIds, 0, 0, 0, listener);
+        scanNext(new ArrayList<>(selected), 0, 0, 0, listener);
     }
 
-    private void scanNext(long[] dialogs, int index, int messagesRead, int proxiesAdded, Listener listener) {
-        if (index >= dialogs.length) {
-            if (listener != null) listener.onFinished(dialogs.length, messagesRead, proxiesAdded);
+    private void scanNext(ArrayList<Long> dialogs, int index, int messagesRead,
+                          int proxiesAdded, Listener listener) {
+        if (index >= dialogs.size()) {
+            if (listener != null) listener.onFinished(dialogs.size(), messagesRead, proxiesAdded);
             return;
         }
-        long dialogId = dialogs[index];
+        long dialogId = dialogs.get(index);
         int account = UserConfig.selectedAccount;
         TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(dialogId);
-        if (peer == null) {
+        if (peer == null || !permissions.canScanDialog(dialogId)) {
             scanNext(dialogs, index + 1, messagesRead, proxiesAdded, listener);
             return;
         }
 
-        String cursorKey = "last_message_id_" + dialogId;
-        int lastSeenId = cursors.getInt(cursorKey, 0);
+        String key = Long.toString(dialogId);
+        int completedCursor = cursors.getInt("complete_" + key, 0);
+        int offsetCursor = cursors.getInt("offset_" + key, 0);
+        int highestSeen = cursors.getInt("highest_" + key, completedCursor);
+        fetchPage(dialogs, index, dialogId, peer, completedCursor, offsetCursor,
+                highestSeen, 0, 0, 0, messagesRead, proxiesAdded, listener);
+    }
+
+    private void fetchPage(ArrayList<Long> dialogs, int dialogIndex, long dialogId,
+                           TLRPC.InputPeer peer, int completedCursor, int offsetCursor,
+                           int highestSeen, int page, int chatRead, int chatAdded,
+                           int messagesRead, int proxiesAdded, Listener listener) {
+        if (!permissions.canScanDialog(dialogId)) {
+            scanNext(dialogs, dialogIndex + 1, messagesRead + chatRead,
+                    proxiesAdded + chatAdded, listener);
+            return;
+        }
+
+        int account = UserConfig.selectedAccount;
         TLRPC.TL_messages_getHistory request = new TLRPC.TL_messages_getHistory();
         request.peer = peer;
-        request.offset_id = 0;
+        request.offset_id = offsetCursor;
         request.offset_date = 0;
         request.add_offset = 0;
         request.limit = PAGE_SIZE;
-        request.max_id = 0;
-        request.min_id = lastSeenId;
+        request.max_id = offsetCursor;
+        request.min_id = completedCursor;
         request.hash = 0;
 
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
             if (error != null || !(response instanceof TLRPC.messages_Messages)) {
                 AndroidUtilities.runOnUIThread(() ->
-                        scanNext(dialogs, index + 1, messagesRead, proxiesAdded, listener));
+                        scanNext(dialogs, dialogIndex + 1, messagesRead + chatRead,
+                                proxiesAdded + chatAdded, listener));
                 return;
             }
             TLRPC.messages_Messages result = (TLRPC.messages_Messages) response;
-            int highestId = lastSeenId;
-            int read = 0;
-            int added = 0;
+            int pageHighest = highestSeen;
+            int pageOldest = Integer.MAX_VALUE;
+            int readNow = 0;
+            int addedNow = 0;
             for (TLRPC.Message message : result.messages) {
-                if (message == null || message.id <= 0) continue;
-                highestId = Math.max(highestId, message.id);
-                read++;
-                String text = message.message;
-                if (text != null && !text.isEmpty()) {
-                    added += controller.ingestAuthorizedMessageText(dialogId, text,
-                            "Telegram dialog " + dialogId);
+                if (message == null || message.id <= completedCursor) continue;
+                pageHighest = Math.max(pageHighest, message.id);
+                pageOldest = Math.min(pageOldest, message.id);
+                readNow++;
+                if (message.message != null && !message.message.isEmpty()) {
+                    addedNow += controller.ingestAuthorizedMessageText(dialogId,
+                            message.message, "Telegram dialog " + dialogId);
                 }
             }
-            if (highestId > lastSeenId) {
-                cursors.edit().putInt(cursorKey, highestId).apply();
+
+            int totalRead = chatRead + readNow;
+            int totalAdded = chatAdded + addedNow;
+            boolean hasOlderPage = result.messages.size() >= PAGE_SIZE
+                    && pageOldest != Integer.MAX_VALUE && pageOldest > completedCursor;
+
+            if (hasOlderPage && page + 1 < MAX_PAGES_PER_CHAT_PER_SCAN) {
+                cursors.edit()
+                        .putInt("offset_" + dialogId, pageOldest)
+                        .putInt("highest_" + dialogId, pageHighest)
+                        .apply();
+                fetchPage(dialogs, dialogIndex, dialogId, peer, completedCursor,
+                        pageOldest, pageHighest, page + 1, totalRead, totalAdded,
+                        messagesRead, proxiesAdded, listener);
+                return;
             }
-            final int finalRead = read;
-            final int finalAdded = added;
+
+            if (hasOlderPage) {
+                // Continue from this older offset on the next foreground scan.
+                cursors.edit()
+                        .putInt("offset_" + dialogId, pageOldest)
+                        .putInt("highest_" + dialogId, pageHighest)
+                        .apply();
+            } else {
+                cursors.edit()
+                        .putInt("complete_" + dialogId, pageHighest)
+                        .remove("offset_" + dialogId)
+                        .remove("highest_" + dialogId)
+                        .apply();
+            }
+
             AndroidUtilities.runOnUIThread(() ->
-                    scanNext(dialogs, index + 1, messagesRead + finalRead,
-                            proxiesAdded + finalAdded, listener));
+                    scanNext(dialogs, dialogIndex + 1, messagesRead + totalRead,
+                            proxiesAdded + totalAdded, listener));
         });
     }
 }
