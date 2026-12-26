@@ -162,7 +162,7 @@ public class ProxyPoolActivity extends BaseFragment {
         });
 
         TextView note = new TextView(context);
-        note.setText("توجه: شکار خودکار کانال‌ها هنوز به فهرست چت‌های انتخابی و مجوز دستیار متصل نشده است؛ فعلاً متن پیامِ مجاز باید به موتور استخراج تحویل داده شود.");
+        note.setText("شکارچی به‌صورت افزایشی پیام‌های چت‌های انتخابی را بررسی می‌کند؛ در هر نوبت حداکثر ۵۰۰ پیام از هر چت. فایل‌های پیوست و منابع وب هنوز به این چرخه اضافه نشده‌اند.");
         note.setTextSize(12);
         note.setPadding(0, dp(16), 0, 0);
         note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
