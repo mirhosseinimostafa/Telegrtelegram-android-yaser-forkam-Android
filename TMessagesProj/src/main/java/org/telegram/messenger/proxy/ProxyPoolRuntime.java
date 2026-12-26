@@ -19,7 +19,8 @@ public final class ProxyPoolRuntime {
 
     private ProxyPoolController controller;
     private boolean foreground;
-    private boolean activeCheckInFlight;\n    private boolean hunterScanInFlight;
+    private boolean activeCheckInFlight;
+    private boolean hunterScanInFlight;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
