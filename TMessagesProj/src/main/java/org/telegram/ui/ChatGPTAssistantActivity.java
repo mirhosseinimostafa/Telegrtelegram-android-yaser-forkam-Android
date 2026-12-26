@@ -224,7 +224,8 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                                 if (fragmentView == null) return;
                                 summarizeWithPlan.setEnabled(true);
                                 summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
-                                client.saveAssistantMessage(conversationId, result);\n                                addMessage("خلاصه ChatGPT", result, false);
+                                client.saveAssistantMessage(conversationId, result);
+                                addMessage("خلاصه ChatGPT", result, false);
                             });
                         }
 
