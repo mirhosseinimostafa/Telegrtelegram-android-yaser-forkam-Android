@@ -939,6 +939,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             case 10:
                 presentSettingFragment(new LanguageSelectActivity());
                 break;
+            case 26:
+                presentSettingFragment(new ChatGPTAssistantActivity());
+                break;
+            case 27:
+                presentSettingFragment(new ProxyPoolActivity());
+                break;
 
             case 11:
                 presentSettingFragment(new PremiumPreviewFragment("settings"));
