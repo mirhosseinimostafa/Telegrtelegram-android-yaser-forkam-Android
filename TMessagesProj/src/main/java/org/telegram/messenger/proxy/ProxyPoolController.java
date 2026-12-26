@@ -2,7 +2,16 @@ package org.telegram.messenger.proxy;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.SystemClock;\n\nimport java.io.ByteArrayOutputStream;\nimport java.io.InputStream;\nimport java.net.HttpURLConnection;\nimport java.net.URI;\nimport java.net.URL;\nimport java.nio.charset.StandardCharsets;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;
+import android.os.SystemClock;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
@@ -23,7 +32,10 @@ import java.util.Set;
 /** Connects authorized discovery, encrypted storage, native checks and activation. */
 public final class ProxyPoolController {
     private static final long RESERVE_RECHECK_INTERVAL_MS = 2 * 60 * 1000L;
-    private static final int MAX_CHECKS_PER_BATCH = 10;\n    private static final String SOURCE_SET_KEY = "https_sources_v1";\n    private static final int MAX_SOURCE_COUNT = 20;\n    private static final int MAX_SOURCE_BYTES = 1024 * 1024;
+    private static final int MAX_CHECKS_PER_BATCH = 10;
+    private static final String SOURCE_SET_KEY = "https_sources_v1";
+    private static final int MAX_SOURCE_COUNT = 20;
+    private static final int MAX_SOURCE_BYTES = 1024 * 1024;
 
     public interface CheckListener {
         void onCheckFinished(int checked, int healthy, int removed);
@@ -34,14 +46,17 @@ public final class ProxyPoolController {
     private final ChatGPTAssistantPermissions permissions;
     private final ProxyPoolHunter hunter;
     private final Set<ProxySettings> checksInFlight = new HashSet<>();
-    private final SharedPreferences modePreferences;\n    private final SharedPreferences sourcePreferences;\n    private final ExecutorService sourceExecutor = Executors.newSingleThreadExecutor();
+    private final SharedPreferences modePreferences;
+    private final SharedPreferences sourcePreferences;
+    private final ExecutorService sourceExecutor = Executors.newSingleThreadExecutor();
 
     private ProxyPoolController(Context context) {
         Context appContext = context.getApplicationContext();
         repository = new ProxyPoolRepository(appContext);
         permissions = new ChatGPTAssistantPermissions(appContext);
         hunter = new ProxyPoolHunter(appContext, this);
-        modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);\n        sourcePreferences = appContext.getSharedPreferences("yaser_proxy_sources", Context.MODE_PRIVATE);
+        modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);
+        sourcePreferences = appContext.getSharedPreferences("yaser_proxy_sources", Context.MODE_PRIVATE);
     }
 
     public static ProxyPoolController getInstance(Context context) {
