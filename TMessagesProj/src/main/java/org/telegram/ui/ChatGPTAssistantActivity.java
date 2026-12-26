@@ -300,6 +300,8 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         controlsContainer.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
         revokeAssistantChats.setOnClickListener(v -> {
             assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, false);
+            lastTelegramContext = "";
+            if (promptInput != null) promptInput.setText("");
             updateTelegramContextStatus();
             Toast.makeText(getParentActivity(), "دسترسی خواندن چت‌ها لغو شد", Toast.LENGTH_SHORT).show();
         });
@@ -315,6 +317,8 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                     signInClient.disconnectActive();
                     client.removeApiKey();
                     assistantPermissions.revokeAll();
+                    lastTelegramContext = "";
+                    if (promptInput != null) promptInput.setText("");
                     updateChatGptAccountStatus();
                     updateTelegramContextStatus();
                     Toast.makeText(getParentActivity(), "دسترسی‌ها و کلیدها قطع شدند", Toast.LENGTH_LONG).show();
