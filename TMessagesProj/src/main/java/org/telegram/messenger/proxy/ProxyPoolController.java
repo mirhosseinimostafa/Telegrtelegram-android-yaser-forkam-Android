@@ -50,6 +50,16 @@ public final class ProxyPoolController {
         return repository;
     }
 
+    /** Adds proxy links explicitly pasted by the user into the proxy manager. */
+    public int addCandidatesFromUserInput(String text) {
+        List<TelegramProxyExtractor.Candidate> candidates = TelegramProxyExtractor.extract(text);
+        int added = 0;
+        for (TelegramProxyExtractor.Candidate candidate : candidates) {
+            if (repository.addCandidate(candidate.settings, "user input")) added++;
+        }
+        return added;
+    }
+
     /**
      * Parses only text supplied by a caller after the selected-chat allowlist
      * and proxy-hunter capability have both been granted by the user.
