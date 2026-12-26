@@ -1,0 +1,123 @@
+package org.telegram.ui;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.telegram.messenger.R;
+import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
+import org.telegram.messenger.proxy.ProxyPoolController;
+import org.telegram.messenger.proxy.ProxyPoolRepository;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+
+/** Foreground-only controls for the separate automatic proxy candidate pool. */
+public class ProxyPoolActivity extends BaseFragment {
+    private TextView status;
+    private ProxyPoolController controller;
+
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
+    @Override
+    public View createView(Context context) {
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setTitle("مدیر هوشمند پروکسی");
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+            }
+        });
+
+        controller = ProxyPoolController.getInstance(context);
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(18));
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
+
+        TextView info = new TextView(context);
+        info.setText("این مخزن از پروکسی‌های دستی تلگرام جداست. موارد جدید ابتدا فقط نامزد هستند و تا تأیید تست بومی تلگرام فعال نمی‌شوند. بررسی‌ها فقط هنگام استفاده از این صفحه و در حالت بازبودن برنامه انجام می‌شوند.");
+        info.setTextSize(14);
+        info.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+        root.addView(info, new LinearLayout.LayoutParams(-1, -2));
+
+        status = new TextView(context);
+        status.setTextSize(14);
+        status.setPadding(0, dp(18), 0, dp(18));
+        status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+
+        Button check = new Button(context);
+        check.setText("آزمایش پروکسی‌های ذخیره‌شده");
+        root.addView(check, new LinearLayout.LayoutParams(-1, dp(48)));
+        check.setOnClickListener(v -> {
+            check.setEnabled(false);
+            status.setText("در حال آزمایش با موتور بومی تلگرام...");
+            controller.checkPendingCandidates((checked, healthy, removed) -> {
+                check.setEnabled(true);
+                updateStatus();
+                Toast.makeText(getParentActivity(),
+                        "بررسی: " + checked + " | سالم: " + healthy + " | حذف پس از دو شکست: " + removed,
+                        Toast.LENGTH_LONG).show();
+            });
+        });
+
+        Button activate = new Button(context);
+        activate.setText("اتصال به بهترین پروکسی سالم");
+        root.addView(activate, new LinearLayout.LayoutParams(-1, dp(48)));
+        activate.setOnClickListener(v -> {
+            if (controller.activateBestHealthyCandidate()) {
+                Toast.makeText(getParentActivity(), "پروکسی سالم انتخاب‌شده فعال شد", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(getParentActivity(), "هنوز پروکسی سالمی در مخزن نیست", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        Button manual = new Button(context);
+        manual.setText("تنظیمات پروکسی دستی تلگرام");
+        root.addView(manual, new LinearLayout.LayoutParams(-1, dp(48)));
+        manual.setOnClickListener(v -> presentFragment(new ProxyListActivity()));
+
+        Button clear = new Button(context);
+        clear.setText("پاک‌کردن مخزن خودکار");
+        root.addView(clear, new LinearLayout.LayoutParams(-1, dp(48)));
+        clear.setOnClickListener(v -> {
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("پاک‌کردن مخزن")
+                    .setMessage("فقط پروکسی‌های خودکار حذف می‌شوند؛ فهرست دستی تلگرام دست‌نخورده می‌ماند.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("پاک کن", (dialog, which) -> {
+                        controller.clearAutomaticPool();
+                        updateStatus();
+                    }).show();
+        });
+
+        TextView note = new TextView(context);
+        note.setText("توجه: شکار خودکار کانال‌ها هنوز به فهرست چت‌های انتخابی و مجوز دستیار متصل نشده است؛ فعلاً متن پیامِ مجاز باید به موتور استخراج تحویل داده شود.");
+        note.setTextSize(12);
+        note.setPadding(0, dp(16), 0, 0);
+        note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
+        root.addView(note, new LinearLayout.LayoutParams(-1, -2));
+
+        fragmentView = root;
+        updateStatus();
+        return fragmentView;
+    }
+
+    private void updateStatus() {
+        if (status == null || controller == null) return;
+        int total = controller.getRepository().getEntries().size();
+        int healthy = controller.getRepository().getAvailableEntries().size();
+        status.setText("مخزن خودکار: " + total + " از ظرفیت ۵۰\nپروکسی‌های تأییدشده سالم: " + healthy);
+    }
+}
