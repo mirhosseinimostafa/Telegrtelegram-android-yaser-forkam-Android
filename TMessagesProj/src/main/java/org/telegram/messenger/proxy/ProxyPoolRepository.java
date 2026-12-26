@@ -1,12 +1,12 @@
 package org.telegram.messenger.proxy;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.telegram.utils.proxy.ProxySettings;\nimport org.telegram.messenger.ai.ChatGPTSecureStore;
+import org.telegram.messenger.ai.ChatGPTSecureStore;
+import org.telegram.utils.proxy.ProxySettings;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,18 +14,13 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Persistent store for automatically discovered proxy candidates.
- *
- * The automatic pool is intentionally separate from Telegram's manual proxy
- * list. A candidate is not considered usable until the native Telegram proxy
- * check reports success. Two consecutive failed checks quarantine it.
+ * Persistent encrypted store for automatically discovered proxy candidates.
+ * It is separate from Telegram's manual proxy list.
  */
 public final class ProxyPoolRepository {
     public static final int DEFAULT_CAPACITY = 50;
     public static final int DEFAULT_FAILURE_LIMIT = 2;
-
-    private static final String PREFS = "yaser_proxy_pool";
-    private static final String KEY_ITEMS = "automatic_candidates_v1";
+    private static final String SECURE_PROFILE = "automatic_proxy_pool_v1";
 
     public static final class Entry {
         public final ProxySettings settings;
@@ -60,8 +55,7 @@ public final class ProxyPoolRepository {
         if (context == null) throw new IllegalArgumentException("Context is required");
         if (capacity < 1 || capacity > 500) throw new IllegalArgumentException("Invalid pool capacity");
         if (failureLimit < 1 || failureLimit > 5) throw new IllegalArgumentException("Invalid failure limit");
-        this.preferences = context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        secureStore = new ChatGPTSecureStore(context.getApplicationContext());
         this.capacity = capacity;
         this.failureLimit = failureLimit;
     }
@@ -80,17 +74,13 @@ public final class ProxyPoolRepository {
         return contains(entries, settings);
     }
 
-    /**
-     * Records the result of a completed native check. A first failure marks
-     * the candidate unavailable immediately; the second removes it from pool.
-     */
+    /** First failure quarantines; the configured consecutive-failure limit removes. */
     public synchronized boolean recordCheck(ProxySettings settings, long pingMs) {
         if (settings == null) return false;
         List<Entry> entries = readEntries();
         for (int i = 0; i < entries.size(); i++) {
             Entry old = entries.get(i);
             if (!old.settings.equals(settings)) continue;
-
             boolean success = pingMs >= 0;
             int failures = success ? 0 : old.consecutiveFailures + 1;
             if (!success && failures >= failureLimit) {
@@ -98,7 +88,6 @@ public final class ProxyPoolRepository {
                 writeEntries(entries);
                 return false;
             }
-
             entries.set(i, new Entry(old.settings, old.source, old.addedAt,
                     System.currentTimeMillis(), success ? pingMs : Long.MAX_VALUE,
                     failures, success));
@@ -108,7 +97,7 @@ public final class ProxyPoolRepository {
         return false;
     }
 
-    /** Returns available entries first, sorted by measured latency. */
+    /** Available entries first, ordered by measured latency. */
     public synchronized List<Entry> getEntries() {
         List<Entry> entries = readEntries();
         Collections.sort(entries, Comparator
@@ -120,9 +109,7 @@ public final class ProxyPoolRepository {
 
     public synchronized List<Entry> getAvailableEntries() {
         List<Entry> result = new ArrayList<>();
-        for (Entry entry : getEntries()) {
-            if (entry.available) result.add(entry);
-        }
+        for (Entry entry : getEntries()) if (entry.available) result.add(entry);
         return Collections.unmodifiableList(result);
     }
 
@@ -140,23 +127,19 @@ public final class ProxyPoolRepository {
                 .comparing((Entry e) -> !e.available)
                 .thenComparingLong(e -> e.pingMs)
                 .thenComparingLong(e -> e.addedAt));
-        while (entries.size() > capacity) {
-            entries.remove(entries.size() - 1);
-        }
+        while (entries.size() > capacity) entries.remove(entries.size() - 1);
     }
 
     private static boolean contains(List<Entry> entries, ProxySettings settings) {
-        for (Entry entry : entries) {
-            if (entry.settings.equals(settings)) return true;
-        }
+        for (Entry entry : entries) if (entry.settings.equals(settings)) return true;
         return false;
     }
 
     private List<Entry> readEntries() {
         List<Entry> result = new ArrayList<>();
-        String raw = preferences.getString(KEY_ITEMS, "[]");
         try {
-            JSONArray array = new JSONArray(raw);
+            String raw = secureStore.getCredential(SECURE_PROFILE);
+            JSONArray array = new JSONArray(raw == null ? "[]" : raw);
             for (int i = 0; i < array.length(); i++) {
                 JSONObject item = array.optJSONObject(i);
                 if (item == null) continue;
@@ -176,8 +159,8 @@ public final class ProxyPoolRepository {
                         ping, Math.max(0, item.optInt("failures", 0)),
                         item.optBoolean("available", false)));
             }
-        } catch (JSONException ignored) {
-            // Corrupt pool data is treated as empty; manual proxies are untouched.
+        } catch (Exception ignored) {
+            // Never fall back to plaintext if encrypted storage cannot be read.
         }
         return result;
     }
@@ -201,10 +184,14 @@ public final class ProxyPoolRepository {
                 item.put("available", entry.available);
                 array.put(item);
             } catch (JSONException ignored) {
-                // Skip only the malformed record; do not corrupt other entries.
+                // Skip a malformed record without corrupting the remaining pool.
             }
         }
-        try {\n            secureStore.putCredential(SECURE_PROFILE, array.toString());\n        } catch (Exception ignored) {\n            // Never fall back to plaintext storage for proxy credentials.\n        }
+        try {
+            secureStore.putCredential(SECURE_PROFILE, array.toString());
+        } catch (Exception ignored) {
+            // Deliberately do not persist proxy credentials in plaintext.
+        }
     }
 
     private static String safeSource(String source) {
