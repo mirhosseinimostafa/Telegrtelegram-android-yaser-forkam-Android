@@ -221,7 +221,19 @@ public final class ChatGPTSignInWithChatGPT {
                 throw new IllegalStateException("حساب بازگشتی با حساب انتخاب‌شده مطابقت ندارد");
             }
 
-            String scope = tokens.optString("scope", "");
+            JSONObject previousRecord = null;
+            try {
+                previousRecord = getRecord(clientId);
+            } catch (Exception ignored) {
+            }
+            String scope = tokens.has("scope") ? tokens.optString("scope", "")
+                    : previousRecord == null ? "" : previousRecord.optString("scope", "");
+            String accessToken = tokens.optString("access_token", "");
+            if (accessToken.isEmpty()) throw new IllegalStateException("توکن دسترسی دریافت نشد");
+            String refreshToken = tokens.optString("refresh_token", "");
+            if (refreshToken.isEmpty() && previousRecord != null) {
+                refreshToken = previousRecord.optString("refresh_token", "");
+            }
             Set<String> granted = new HashSet<>(Arrays.asList(scope.trim().split("\\s+")));
             boolean planUsage = granted.contains("chatgpt.tokens.use.direct")
                     && granted.contains("resource.invoke");
