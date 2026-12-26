@@ -44,7 +44,14 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private EditText promptInput;
     private Button sendButton;
     private Button saveKeyButton;
-    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;\n    private ChatGPTAssistantPermissions assistantPermissions;\n    private TelegramAssistantContextReader contextReader;\n    private TextView telegramContextStatus;\n    private ChatGPTPlanTaskClient planTaskClient;\n    private String lastTelegramContext = "";
+    private EditText apiKeyInput;
+    private ChatGPTSignInWithChatGPT signInClient;
+    private TextView chatGptAccountStatus;
+    private ChatGPTAssistantPermissions assistantPermissions;
+    private TelegramAssistantContextReader contextReader;
+    private TextView telegramContextStatus;
+    private ChatGPTPlanTaskClient planTaskClient;
+    private String lastTelegramContext = "";
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -172,9 +179,10 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                             Toast.makeText(getParentActivity(), "پیام متنی قابل افزودنی پیدا نشد", Toast.LENGTH_LONG).show();
                             return;
                         }
-                        lastTelegramContext = contextText;\n                        String current = promptInput.getText().toString().trim();
+                        lastTelegramContext = contextText;
+                        String current = promptInput.getText().toString().trim();
                         String combined = current.isEmpty() ? contextText
-                                : current + "\\n\\n--- متن چت‌های انتخاب‌شده (برای بازبینی) ---\\n" + contextText;
+                                : current + "\n\n--- متن چت‌های انتخاب‌شده (برای بازبینی) ---\n" + contextText;
                         promptInput.setText(combined);
                         Toast.makeText(getParentActivity(), messagesRead + " پیام به کادر درخواست اضافه شد. قبل از ارسال بازبینی کن. " + warning,
                                 Toast.LENGTH_LONG).show();
@@ -323,7 +331,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             chatGptAccountStatus.setText("حساب ChatGPT: متصل نیست");
         } else {
             chatGptAccountStatus.setText("حساب ChatGPT: " + (profile.email.isEmpty() ? "متصل" : profile.email)
-                    + "\\nمجوز استفاده از پلن: " + (profile.planUsageGranted ? "در توکن موجود است" : "اعطا نشده"));
+                    + "\nمجوز استفاده از پلن: " + (profile.planUsageGranted ? "در توکن موجود است" : "اعطا نشده"));
         }
     }
 
@@ -376,6 +384,11 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        client = null;\n        signInClient = null;\n        assistantPermissions = null;\n        contextReader = null;\n        planTaskClient = null;\n        lastTelegramContext = "";
+        client = null;
+        signInClient = null;
+        assistantPermissions = null;
+        contextReader = null;
+        planTaskClient = null;
+        lastTelegramContext = "";
     }
 }
