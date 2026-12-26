@@ -123,7 +123,7 @@ public final class ChatGPTSignInWithChatGPT {
                     String callbackClientId = params.get("client_id");
                     String clientId = existingClientId == null ? callbackClientId : existingClientId;
                     if (code == null || code.isEmpty() || clientId == null
-                            || !clientId.matches("[A-Za-z0-9._-]{1,160}")
+                            || !clientId.matches("[A-Za-z0-9._-]{1,155}")
                             || "dynamic_agent_client".equals(clientId)
                             || callbackClientId != null && !clientId.equals(callbackClientId)) {
                         return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain",
@@ -214,6 +214,9 @@ public final class ChatGPTSignInWithChatGPT {
 
             String idToken = tokens.optString("id_token", "");
             if (idToken.isEmpty()) throw new IllegalStateException("توکن هویت دریافت نشد");
+            if (!"Bearer".equalsIgnoreCase(tokens.optString("token_type", "Bearer"))) {
+                throw new IllegalStateException("نوع توکن دریافتی پشتیبانی نمی‌شود");
+            }
             JSONObject claims = verifyIdToken(idToken, clientId, nonce);
             String subject = claims.optString("sub", "");
             if (subject.isEmpty()) throw new IllegalStateException("شناسه حساب در توکن معتبر نیست");
@@ -398,6 +401,12 @@ public final class ChatGPTSignInWithChatGPT {
             }
         }
         if (jwk == null) throw new IllegalArgumentException("کلید امضای ID token پیدا نشد");
+        if (jwk.has("use") && !"sig".equals(jwk.optString("use"))) {
+            throw new IllegalArgumentException("کلید JWKS برای امضا مجاز نیست");
+        }
+        if (jwk.has("alg") && !"RS256".equals(jwk.optString("alg"))) {
+            throw new IllegalArgumentException("الگوریتم کلید JWKS معتبر نیست");
+        }
         BigInteger modulus = new BigInteger(1, decodeUrl(jwk.getString("n")));
         BigInteger exponent = new BigInteger(1, decodeUrl(jwk.getString("e")));
         RSAPublicKey publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA")
@@ -423,8 +432,15 @@ public final class ChatGPTSignInWithChatGPT {
                 && !clientId.equals(claims.optString("azp", ""))) {
             throw new IllegalArgumentException("authorized party در ID token معتبر نیست");
         }
-        if (claims.optLong("exp", 0L) <= System.currentTimeMillis() / 1000L) {
+        long nowSeconds = System.currentTimeMillis() / 1000L;
+        if (claims.optLong("exp", 0L) <= nowSeconds) {
             throw new IllegalArgumentException("ID token منقضی شده است");
+        }
+        if (claims.has("nbf") && claims.optLong("nbf", 0L) > nowSeconds + 60L) {
+            throw new IllegalArgumentException("ID token هنوز معتبر نشده است");
+        }
+        if (claims.has("iat") && claims.optLong("iat", 0L) > nowSeconds + 300L) {
+            throw new IllegalArgumentException("زمان صدور ID token معتبر نیست");
         }
         if (!constantTimeEquals(expectedNonce, claims.optString("nonce", ""))) {
             throw new IllegalArgumentException("nonce در ID token مطابقت ندارد");
