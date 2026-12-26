@@ -3,15 +3,14 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;\nimport android.widget.EditText;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import org.telegram.messenger.R;
-import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
 import org.telegram.messenger.proxy.ProxyPoolController;
 import org.telegram.messenger.proxy.ProxyPoolRepository;
 import org.telegram.ui.ActionBar.ActionBar;
