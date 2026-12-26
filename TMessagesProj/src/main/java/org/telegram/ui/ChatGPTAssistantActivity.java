@@ -150,6 +150,14 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             }
         });
 
+        Button removeApiKeyButton = new Button(context);
+        removeApiKeyButton.setText("حذف کلید API ذخیره‌شده");
+        root.addView(removeApiKeyButton, new LinearLayout.LayoutParams(-1, dp(40)));
+        removeApiKeyButton.setOnClickListener(v -> {
+            client.removeApiKey();
+            Toast.makeText(getParentActivity(), "کلید API از حافظه امن حذف شد", Toast.LENGTH_SHORT).show();
+        });
+
         messagesScroll = new ScrollView(context);
         messagesContainer = new LinearLayout(context);
         messagesContainer.setOrientation(LinearLayout.VERTICAL);
@@ -246,8 +254,25 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         root.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
         revokeAssistantChats.setOnClickListener(v -> {
             assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, false);
+            updateTelegramContextStatus();
             Toast.makeText(getParentActivity(), "دسترسی خواندن چت‌ها لغو شد", Toast.LENGTH_SHORT).show();
         });
+
+        Button revokeAll = new Button(context);
+        revokeAll.setText("قطع همه دسترسی‌ها و حذف کلیدها");
+        root.addView(revokeAll, new LinearLayout.LayoutParams(-1, dp(42)));
+        revokeAll.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("قطع همه دسترسی‌ها")
+                .setMessage("ورود ChatGPT، کلید API و مجوزهای دسترسی دستیار به چت‌ها لغو می‌شوند. تاریخچه محلی گفتگوها حذف نمی‌شود.")
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("قطع کن", (dialog, which) -> {
+                    signInClient.disconnectActive();
+                    client.removeApiKey();
+                    assistantPermissions.revokeAll();
+                    updateChatGptAccountStatus();
+                    updateTelegramContextStatus();
+                    Toast.makeText(getParentActivity(), "دسترسی‌ها و کلیدها قطع شدند", Toast.LENGTH_LONG).show();
+                }).show());
 
         telegramContextStatus = new TextView(context);
         telegramContextStatus.setTextSize(12);
