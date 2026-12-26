@@ -95,7 +95,6 @@ public final class ProxyPoolRuntime {
             return;
         }
 
-        SharedConfig.loadProxyList();
         SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
         ProxyPoolRepository.Entry activeEntry = active == null
                 ? null : controller.getRepository().findEntry(active.settings);
