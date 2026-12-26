@@ -148,15 +148,13 @@ public final class ProxyPoolController {\n    private static final long RESERVE_
     }
 
     public void setSelectedChats(java.util.Set<Long> dialogIds, boolean enableHunter) {
-        permissions.setSelectedDialogIds(dialogIds);
-        permissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS,
-                dialogIds != null && !dialogIds.isEmpty());
+        permissions.setProxyHunterDialogIds(dialogIds);
         permissions.setGranted(ChatGPTAssistantPermissions.Capability.PROXY_HUNTER,
                 enableHunter && dialogIds != null && !dialogIds.isEmpty());
     }
 
     public java.util.Set<Long> getSelectedChats() {
-        return permissions.getSelectedDialogIds();
+        return permissions.getProxyHunterDialogIds();
     }
 
     public boolean isAutoEnabled() {
