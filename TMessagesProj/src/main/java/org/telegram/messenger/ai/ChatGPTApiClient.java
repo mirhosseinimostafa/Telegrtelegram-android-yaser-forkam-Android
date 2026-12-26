@@ -187,6 +187,10 @@ public final class ChatGPTApiClient {
                 "Get counts and status of the automatic proxy pool and the user's proxy-hunter permission."));
         tools.put(toolDefinition("scan_selected_proxy_chats",
                 "Scan only Telegram chats the user explicitly selected for proxy hunting. Use only when the user explicitly asks to search for proxies."));
+        tools.put(toolDefinition("get_telegram_storage_status",
+                "Inspect only the status and entry counts of standard Telegram media folders after the user grants local-file access."));
+        tools.put(toolDefinition("get_app_settings_status",
+                "Read a limited summary of app settings after the user grants app-settings access."));
         return tools;
     }
 
