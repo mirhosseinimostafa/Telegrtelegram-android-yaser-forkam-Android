@@ -49,7 +49,7 @@ public class ProxyPoolActivity extends BaseFragment {
         root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
 
         TextView info = new TextView(context);
-        info.setText("این مخزن از پروکسی‌های دستی تلگرام جداست. موارد جدید ابتدا فقط نامزد هستند و تا تأیید تست بومی تلگرام فعال نمی‌شوند. بررسی‌ها فقط هنگام استفاده از این صفحه و در حالت بازبودن برنامه انجام می‌شوند.");
+        info.setText("این مخزن از پروکسی‌های دستی تلگرام جداست. موارد جدید ابتدا فقط نامزد هستند و تا تأیید تست بومی تلگرام فعال نمی‌شوند. منابع عمومی هر ۱۵ دقیقه فقط هنگام بازبودن برنامه به‌روزرسانی می‌شوند. پروکسی عمومی ناشناس است؛ تست اتصال تضمین امنیت یا محرمانگی آن نیست.");
         info.setTextSize(14);
         info.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
         root.addView(info, new LinearLayout.LayoutParams(-1, -2));
