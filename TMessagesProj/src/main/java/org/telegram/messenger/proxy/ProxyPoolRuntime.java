@@ -18,7 +18,7 @@ public final class ProxyPoolRuntime {
     private static final ProxyPoolRuntime INSTANCE = new ProxyPoolRuntime();
 
     private ProxyPoolController controller;
-    private boolean foreground;
+    private boolean foreground;\n    private boolean activeCheckInFlight;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
@@ -29,23 +29,19 @@ public final class ProxyPoolRuntime {
         runtime.controller = ProxyPoolController.getInstance(context);
         SharedConfig.loadProxyList();
 
-        if (!runtime.controller.isAutoEnabled()) return;
+        if (!runtime.controller.isAutoEnabled() || !SharedConfig.isProxyEnabled()) return;
 
         SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
-        if (active != null) {
-            ProxyPoolRepository.Entry entry = runtime.controller.getRepository().findEntry(active.settings);
-            // A proxy not in the automatic pool is a manual user choice. Never override it.
-            if (entry == null) return;
-            if (entry.available && SharedConfig.isProxyEnabled()) {
-                ConnectionsManager.setProxySettings(true, active.settings);
-                return;
-            }
-        } else if (SharedConfig.isProxyEnabled()) {
-            return;
+        if (active == null) return;
+        ProxyPoolRepository.Entry entry = runtime.controller.getRepository().findEntry(active.settings);
+        // A proxy not in the automatic pool is a manual user choice. Never override it.
+        if (entry == null) return;
+        if (entry.available) {
+            ConnectionsManager.setProxySettings(true, active.settings);
+        } else {
+            // Replace a previously failed automatic proxy only with a verified reserve.
+            runtime.controller.activateBestHealthyCandidate();
         }
-
-        // No manual proxy is selected. Restore the best previously verified automatic reserve.
-        runtime.controller.activateBestHealthyCandidate();
     }
 
     public static void onForeground(Context context) {
