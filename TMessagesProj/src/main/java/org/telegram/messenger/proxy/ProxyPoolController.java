@@ -36,6 +36,14 @@ public final class ProxyPoolController {
     private static final String SOURCE_SET_KEY = "https_sources_v1";
     private static final int MAX_SOURCE_COUNT = 20;
     private static final int MAX_SOURCE_BYTES = 1024 * 1024;
+    private static final String[] DEFAULT_PUBLIC_SOURCES = {
+            "https://raw.githubusercontent.com/tgmtproxy/telegram-mtproto-proxy-list/main/proxies.txt",
+            "https://raw.githubusercontent.com/leshchenko1979/tgproxy/main/docs/proxies.txt",
+            "https://raw.githubusercontent.com/ALIILAPRO/MTProtoProxy/main/mtproto.txt",
+            "https://raw.githubusercontent.com/Surfboardv2ray/TGProto/main/proxies.txt",
+            "https://raw.githubusercontent.com/V2RAYCONFIGSPOOL/TELEGRAM_PROXY_SUB/main/telegram_proxy_no5.txt",
+            "https://raw.githubusercontent.com/SoliSpirit/mtproto/master/all_proxies.txt"
+    };
 
     public interface CheckListener {
         void onCheckFinished(int checked, int healthy, int removed);
@@ -57,6 +65,7 @@ public final class ProxyPoolController {
         hunter = new ProxyPoolHunter(appContext, this);
         modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);
         sourcePreferences = appContext.getSharedPreferences("yaser_proxy_sources", Context.MODE_PRIVATE);
+        seedDefaultSourcesIfNeeded();
     }
 
     public static ProxyPoolController getInstance(Context context) {
@@ -83,6 +92,14 @@ public final class ProxyPoolController {
 
     public interface SourceRefreshListener {
         void onFinished(int sourcesChecked, int candidatesAdded, int failedSources);
+    }
+
+    private void seedDefaultSourcesIfNeeded() {
+        if (sourcePreferences.getBoolean("defaults_initialized", false)) return;
+        Set<String> defaults = new HashSet<>();
+        Collections.addAll(defaults, DEFAULT_PUBLIC_SOURCES);
+        sourcePreferences.edit().putStringSet(SOURCE_SET_KEY, defaults)
+                .putBoolean("defaults_initialized", true).apply();
     }
 
     public synchronized boolean addPublicSource(String sourceUrl) {
