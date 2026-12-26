@@ -16,13 +16,13 @@ import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;
+import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;\nimport org.telegram.messenger.ai.ChatGPTAssistantPermissions;\nimport org.telegram.messenger.ai.TelegramAssistantContextReader;\nimport org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.ai.ChatGPTConversationStore;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.Theme;\nimport org.telegram.ui.DialogsActivity;
 
-import java.util.List;
+import java.util.List;\nimport java.util.HashSet;
 
 /**
  * Local ChatGPT-style assistant UI. General chat uses the user's own API key
@@ -36,7 +36,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private EditText promptInput;
     private Button sendButton;
     private Button saveKeyButton;
-    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;
+    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;\n    private ChatGPTAssistantPermissions assistantPermissions;\n    private TelegramAssistantContextReader contextReader;\n    private TextView telegramContextStatus;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -144,6 +144,60 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         scrollParams.topMargin = dp(8);
         root.addView(messagesScroll, scrollParams);
 
+        Button chooseAssistantChats = new Button(context);
+        chooseAssistantChats.setText("انتخاب چت‌هایی که دستیار اجازه خواندنشان را دارد");
+        root.addView(chooseAssistantChats, new LinearLayout.LayoutParams(-1, dp(44)));
+        chooseAssistantChats.setOnClickListener(v -> openAssistantChatPicker());
+
+        Button loadTelegramContext = new Button(context);
+        loadTelegramContext.setText("افزودن ۱۵ پیام اخیر چت‌های مجاز به متن درخواست");
+        root.addView(loadTelegramContext, new LinearLayout.LayoutParams(-1, dp(44)));
+        loadTelegramContext.setOnClickListener(v -> {
+            loadTelegramContext.setEnabled(false);
+            contextReader.readRecentSelectedChats(new TelegramAssistantContextReader.Callback() {
+                @Override
+                public void onLoaded(String contextText, int messagesRead, String warning) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        loadTelegramContext.setEnabled(true);
+                        if (contextText == null || contextText.isEmpty()) {
+                            Toast.makeText(getParentActivity(), "پیام متنی قابل افزودنی پیدا نشد", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        String current = promptInput.getText().toString().trim();
+                        String combined = current.isEmpty() ? contextText
+                                : current + "\\n\\n--- متن چت‌های انتخاب‌شده (برای بازبینی) ---\\n" + contextText;
+                        promptInput.setText(combined);
+                        Toast.makeText(getParentActivity(), messagesRead + " پیام به کادر درخواست اضافه شد. قبل از ارسال بازبینی کن. " + warning,
+                                Toast.LENGTH_LONG).show();
+                    });
+                }
+
+                @Override
+                public void onError(String message) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        loadTelegramContext.setEnabled(true);
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        });
+
+        Button revokeAssistantChats = new Button(context);
+        revokeAssistantChats.setText("لغو دسترسی دستیار به همه چت‌ها");
+        root.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
+        revokeAssistantChats.setOnClickListener(v -> {
+            assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, false);
+            Toast.makeText(getParentActivity(), "دسترسی خواندن چت‌ها لغو شد", Toast.LENGTH_SHORT).show();
+        });
+
+        telegramContextStatus = new TextView(context);
+        telegramContextStatus.setTextSize(12);
+        telegramContextStatus.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
+        root.addView(telegramContextStatus, new LinearLayout.LayoutParams(-1, -2));
+        updateTelegramContextStatus();
+
         promptInput = new EditText(context);
         promptInput.setTextSize(15);
         promptInput.setHint("پیامت را بنویس...");
@@ -173,6 +227,45 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         fragmentView = root;
         return fragmentView;
+    }
+
+    private void openAssistantChatPicker() {
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        args.putInt("messagesCount", 1);
+        args.putBoolean("canSelectTopics", false);
+        DialogsActivity picker = new DialogsActivity(args);
+        picker.allowChannels = true;
+        picker.allowGroups = true;
+        picker.allowMegagroups = true;
+        picker.allowUsers = true;
+        picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            HashSet<Long> selected = new HashSet<>();
+            for (MessagesStorage.TopicKey key : dids) {
+                if (key != null && key.dialogId != 0) selected.add(key.dialogId);
+            }
+            if (selected.isEmpty()) return true;
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("اجازه دسترسی به چت‌ها")
+                    .setMessage("دستیار فقط ۱۵ پیام اخیر از هر گفت‌وگوی انتخاب‌شده را می‌خواند. پیام‌های محرمانه و محتوای محافظت‌شده نادیده گرفته می‌شوند. متن قبل از ارسال به هوش مصنوعی در کادر پیام نمایش داده می‌شود و بدون فشردن دکمه ارسال، آپلود نمی‌شود.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("اجازه می‌دهم", (dialog, which) -> {
+                        assistantPermissions.setSelectedDialogIds(selected);
+                        assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, true);
+                        updateTelegramContextStatus();
+                    }).show();
+            return true;
+        });
+        presentFragment(picker);
+    }
+
+    private void updateTelegramContextStatus() {
+        if (telegramContextStatus == null || assistantPermissions == null) return;
+        int count = assistantPermissions.getSelectedDialogIds().size();
+        telegramContextStatus.setText("دسترسی خواندن چت‌ها: "
+                + (assistantPermissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)
+                ? "فعال برای " + count + " گفت‌وگو" : "خاموش"));
     }
 
     private void updateChatGptAccountStatus() {
@@ -235,6 +328,6 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        client = null;\n        signInClient = null;
+        client = null;\n        signInClient = null;\n        assistantPermissions = null;\n        contextReader = null;
     }
 }
