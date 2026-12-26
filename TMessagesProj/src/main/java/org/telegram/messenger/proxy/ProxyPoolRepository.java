@@ -169,10 +169,11 @@ public final class ProxyPoolRepository {
                         .setSecret(item.optString("secret", ""))
                         .build();
                 if (!settings.isValid()) continue;
+                long storedPing = item.optLong("ping_ms", -1L);
+                long ping = storedPing < 0 ? Long.MAX_VALUE : storedPing;
                 result.add(new Entry(settings, safeSource(item.optString("source", "")),
                         item.optLong("added_at", 0L), item.optLong("checked_at", 0L),
-                        item.optLong("ping_ms", Long.MAX_VALUE),
-                        Math.max(0, item.optInt("failures", 0)),
+                        ping, Math.max(0, item.optInt("failures", 0)),
                         item.optBoolean("available", false)));
             }
         } catch (JSONException ignored) {
