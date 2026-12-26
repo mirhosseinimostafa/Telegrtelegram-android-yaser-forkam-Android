@@ -147,7 +147,7 @@ public class ProxyPoolActivity extends BaseFragment {
         });
 
         Button check = new Button(context);
-        check.setText("آزمایش پروکسی‌های ذخیره‌شده");
+        check.setText("آزمایش دسته بعدی پروکسی‌های نیازمند بررسی");
         root.addView(check, new LinearLayout.LayoutParams(-1, dp(48)));
         check.setOnClickListener(v -> {
             check.setEnabled(false);
