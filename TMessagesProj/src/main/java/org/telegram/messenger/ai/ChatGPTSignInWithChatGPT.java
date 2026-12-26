@@ -124,10 +124,11 @@ public final class ChatGPTSignInWithChatGPT {
                         return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain",
                                 "Incomplete registration callback. Return to the app and retry.");
                     }
+                    String callbackRedirectUri = "http://127.0.0.1:" + getListeningPort() + "/auth/callback";
                     EXECUTOR.execute(() -> {
                         stopQuietly(this);
                         exchangeAndStore(code, clientId, verifier, nonce,
-                                "http://127.0.0.1:" + getListeningPort() + "/auth/callback", callback);
+                                callbackRedirectUri, callback);
                     });
                     return newFixedLengthResponse(Response.Status.OK, "text/html",
                             "<html><meta charset='utf-8'><body>ورود انجام شد. به برنامه برگردید.</body></html>");
@@ -222,7 +223,7 @@ public final class ChatGPTSignInWithChatGPT {
             record.put("token_type", tokens.optString("token_type", "Bearer"));
             record.put("expires_at", System.currentTimeMillis() + tokens.optLong("expires_in", 3600L) * 1000L);
             record.put("scope", scope);
-            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
+            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());\n            secureStore.putCredential("siwc_active", clientId);
 
             Profile profile = new Profile(clientId, subject, claims.optString("email", ""), planUsage);
             if (callback != null) callback.onSuccess(profile);
@@ -256,6 +257,24 @@ public final class ChatGPTSignInWithChatGPT {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    public Profile getActiveProfile() {
+        try {
+            String clientId = secureStore.getCredential("siwc_active");
+            return clientId == null ? null : getProfile(clientId);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public void disconnectActive() {
+        try {
+            String clientId = secureStore.getCredential("siwc_active");
+            if (clientId != null) disconnect(clientId);
+        } catch (Exception ignored) {
+        }
+        secureStore.removeCredential("siwc_active");
     }
 
     /** Local disconnect. No undocumented remote revocation endpoint is assumed. */
