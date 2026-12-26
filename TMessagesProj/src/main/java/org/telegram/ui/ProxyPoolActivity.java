@@ -202,7 +202,7 @@ public class ProxyPoolActivity extends BaseFragment {
         });
 
         TextView note = new TextView(context);
-        note.setText("شکارچی پیام‌های جدید چت‌های انتخابی را افزایشی بررسی می‌کند؛ حداکثر ۵۰۰ پیام از هر چت در هر نوبت. منابع عمومی HTTPS هم قابل افزودن‌اند؛ فایل‌های پیوست هنوز پشتیبانی نمی‌شوند.");
+        note.setText("شکارچی پیام‌های جدید چت‌های انتخابی را افزایشی بررسی می‌کند؛ حداکثر ۲۰۰ پیام از هر چت در هر نوبت. منابع عمومی HTTPS هم قابل افزودن‌اند؛ فایل‌های پیوست هنوز پشتیبانی نمی‌شوند.");
         note.setTextSize(12);
         note.setPadding(0, dp(16), 0, 0);
         note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
