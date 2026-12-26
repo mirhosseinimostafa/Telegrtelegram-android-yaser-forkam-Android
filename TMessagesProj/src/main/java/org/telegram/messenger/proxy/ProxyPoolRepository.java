@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.ProxySettings;\nimport org.telegram.messenger.ai.ChatGPTSecureStore;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,7 +48,7 @@ public final class ProxyPoolRepository {
         }
     }
 
-    private final SharedPreferences preferences;
+    private final ChatGPTSecureStore secureStore;
     private final int capacity;
     private final int failureLimit;
 
@@ -127,7 +127,7 @@ public final class ProxyPoolRepository {
     }
 
     public synchronized void clearAutomaticPool() {
-        preferences.edit().remove(KEY_ITEMS).apply();
+        secureStore.removeCredential(SECURE_PROFILE);
     }
 
     public int getCapacity() {
@@ -204,7 +204,7 @@ public final class ProxyPoolRepository {
                 // Skip only the malformed record; do not corrupt other entries.
             }
         }
-        preferences.edit().putString(KEY_ITEMS, array.toString()).apply();
+        try {\n            secureStore.putCredential(SECURE_PROFILE, array.toString());\n        } catch (Exception ignored) {\n            // Never fall back to plaintext storage for proxy credentials.\n        }
     }
 
     private static String safeSource(String source) {
