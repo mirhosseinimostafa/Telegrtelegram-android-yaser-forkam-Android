@@ -303,6 +303,12 @@ public final class ChatGPTSignInWithChatGPT {
             record.put("expires_at", System.currentTimeMillis()
                     + refreshed.optLong("expires_in", 3600L) * 1000L);
             if (refreshed.has("scope")) record.put("scope", refreshed.optString("scope", ""));
+            Set<String> refreshedScopes = new HashSet<>(Arrays.asList(
+                    record.optString("scope", "").trim().split("\\s+")));
+            if (!refreshedScopes.contains("chatgpt.tokens.use.direct")
+                    || !refreshedScopes.contains("resource.invoke")) {
+                throw new IllegalStateException("مجوز استفاده از پلن در نشست تازه‌شده وجود ندارد");
+            }
             secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
             return newAccessToken;
         } finally {
@@ -413,6 +419,10 @@ public final class ChatGPTSignInWithChatGPT {
             }
         }
         if (!audienceMatches) throw new IllegalArgumentException("مخاطب ID token معتبر نیست");
+        if (audiences != null && audiences.length() > 1
+                && !clientId.equals(claims.optString("azp", ""))) {
+            throw new IllegalArgumentException("authorized party در ID token معتبر نیست");
+        }
         if (claims.optLong("exp", 0L) <= System.currentTimeMillis() / 1000L) {
             throw new IllegalArgumentException("ID token منقضی شده است");
         }
