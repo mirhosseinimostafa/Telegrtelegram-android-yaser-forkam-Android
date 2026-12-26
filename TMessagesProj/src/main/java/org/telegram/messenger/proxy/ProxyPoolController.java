@@ -70,10 +70,11 @@ public final class ProxyPoolController {
     /** Native health checks only; call from a foreground screen/action. */
     public void checkPendingCandidates(CheckListener listener) {
         List<ProxyPoolRepository.Entry> entries = repository.getEntries();
-        int pending = 0;
+        java.util.ArrayList<ProxyPoolRepository.Entry> toCheck = new java.util.ArrayList<>();
         for (ProxyPoolRepository.Entry entry : entries) {
-            if (!entry.available && beginCheck(entry.settings)) pending++;
+            if (!entry.available && beginCheck(entry.settings)) toCheck.add(entry);
         }
+        int pending = toCheck.size();
         if (pending == 0) {
             if (listener != null) listener.onCheckFinished(0, 0, 0);
             return;
@@ -83,8 +84,7 @@ public final class ProxyPoolController {
         final int[] checked = {0};
         final int[] healthy = {0};
         final int[] removed = {0};
-        for (ProxyPoolRepository.Entry entry : entries) {
-            if (entry.available || !isChecking(entry.settings)) continue;
+        for (ProxyPoolRepository.Entry entry : toCheck) {
             ConnectionsManager.getInstance(UserConfig.selectedAccount).checkProxy(entry.settings, time ->
                     AndroidUtilities.runOnUIThread(() -> {
                         endCheck(entry.settings);
@@ -127,10 +127,6 @@ public final class ProxyPoolController {
 
     private synchronized boolean beginCheck(ProxySettings settings) {
         return checksInFlight.add(settings);
-    }
-
-    private synchronized boolean isChecking(ProxySettings settings) {
-        return checksInFlight.contains(settings);
     }
 
     private synchronized void endCheck(ProxySettings settings) {
