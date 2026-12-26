@@ -9,37 +9,38 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.utils.proxy.ProxySettings;
 
 /**
- * Foreground-only automatic proxy runtime. Installs a previously verified
- * automatic proxy before Telegram's first application network activity,
- * monitors the active automatic proxy every minute, and refills/tests reserves.
+ * Foreground-only proxy runtime. Restores a previously verified automatic
+ * proxy before app network work, scans authorized chats, checks the active
+ * proxy each minute and checks reserve candidates in bounded batches.
  */
 public final class ProxyPoolRuntime {
     private static final long ACTIVE_CHECK_INTERVAL_MS = 60_000L;
     private static final ProxyPoolRuntime INSTANCE = new ProxyPoolRuntime();
 
     private ProxyPoolController controller;
-    private boolean foreground;\n    private boolean activeCheckInFlight;
+    private boolean foreground;
+    private boolean activeCheckInFlight;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
     }
 
+    /** Must be called after native libraries load and before push/account network activity. */
     public static void preflightBeforeNetwork(Context context) {
         ProxyPoolRuntime runtime = INSTANCE;
         runtime.controller = ProxyPoolController.getInstance(context);
         SharedConfig.loadProxyList();
 
         if (!runtime.controller.isAutoEnabled() || !SharedConfig.isProxyEnabled()) return;
-
         SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
         if (active == null) return;
+
         ProxyPoolRepository.Entry entry = runtime.controller.getRepository().findEntry(active.settings);
-        // A proxy not in the automatic pool is a manual user choice. Never override it.
+        // A current proxy not in the encrypted automatic pool is a manual user choice.
         if (entry == null) return;
         if (entry.available) {
             ConnectionsManager.setProxySettings(true, active.settings);
         } else {
-            // Replace a previously failed automatic proxy only with a verified reserve.
             runtime.controller.activateBestHealthyCandidate();
         }
     }
@@ -59,7 +60,16 @@ public final class ProxyPoolRuntime {
     }
 
     private void runMonitor() {
-        if (!foreground || controller == null || !controller.isAutoEnabled()) return;
+        if (!foreground || controller == null) return;
+
+        // The hunter is independent of automatic proxy activation and runs only in foreground.
+        if (controller.isHunterEnabled()) {
+            controller.scanSelectedChats((chats, messages, added) -> { });
+        }
+        if (!controller.isAutoEnabled()) {
+            if (controller.isHunterEnabled()) scheduleNext();
+            return;
+        }
 
         SharedConfig.loadProxyList();
         SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
@@ -68,19 +78,27 @@ public final class ProxyPoolRuntime {
 
         if (activeEntry == null || !SharedConfig.isProxyEnabled()) {
             // Respect a manual proxy selection or an explicit user disconnect.
+            if (controller.isHunterEnabled()) scheduleNext();
+            return;
+        }
+        if (activeCheckInFlight) {
             scheduleNext();
             return;
         }
 
+        activeCheckInFlight = true;
         ProxySettings activeSettings = active.settings;
         ConnectionsManager.getInstance(UserConfig.selectedAccount).checkProxy(activeSettings, ping ->
                 AndroidUtilities.runOnUIThread(() -> {
+                    activeCheckInFlight = false;
                     if (!foreground) return;
+
                     controller.getRepository().recordCheck(activeSettings, ping);
                     if (ping < 0) {
                         // Fail over immediately, but only to a previously verified reserve.
                         controller.activateBestHealthyCandidate();
                     }
+
                     controller.checkPendingCandidates(activeSettings, (checked, healthy, removed) -> {
                         if (!foreground) return;
                         if (ping < 0 && !controller.getRepository().getAvailableEntries().isEmpty()) {
@@ -93,8 +111,6 @@ public final class ProxyPoolRuntime {
     }
 
     private void scheduleNext() {
-        if (foreground) {
-            AndroidUtilities.runOnUIThread(monitorRunnable, ACTIVE_CHECK_INTERVAL_MS);
-        }
+        if (foreground) AndroidUtilities.runOnUIThread(monitorRunnable, ACTIVE_CHECK_INTERVAL_MS);
     }
 }
