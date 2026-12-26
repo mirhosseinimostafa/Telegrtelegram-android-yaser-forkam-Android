@@ -56,3 +56,21 @@ Build an in-app assistant for this Telegram-derived Android client. The assistan
 ### Not yet integrated or verified
 - These classes are foundations; UI entry points, OAuth registration/callback/token validation/refresh/revocation, model transport and streaming, permission-enforced tool routing, message/source scanning, native proxy health-check scheduling, startup preflight, and end-to-end tests remain to be implemented.
 - No APK has been built from this branch. No compile or device test has been claimed.
+
+
+## Additional integration work completed
+
+- Added a Settings entry for the in-app assistant and automatic proxy manager.
+- Added an assistant chat screen backed by the local SQLite conversation store and the user's own OpenAI API key. The key is encrypted with Android Keystore. This is a separate API-billing mode; it is not Sign in with ChatGPT and does not consume a ChatGPT subscription.
+- Added a proxy-pool screen for foreground native Telegram proxy checks and explicit activation of the best healthy candidate.
+- Connected proxy-link extraction to the encrypted automatic pool and Telegram's native `ConnectionsManager.checkProxy` health check.
+- Automatic proxy credentials are encrypted at rest. The automatic pool remains separate from the user's manual proxy list.
+- Message ingestion now requires both the selected-dialog allowlist and the explicit proxy-hunter capability.
+
+## Still outstanding before an integrated release build
+
+- The assistant does not yet implement SIWC OAuth, token refresh/revocation, or subscription-plan inference.
+- The assistant screen currently uses a non-streaming API-key request. Streaming, model selection, API-key removal UI, and richer conversation-history navigation remain.
+- No Telegram message/channel scanner currently calls the authorized ingestion method. Chat selection UI and bounded incremental scanning must be wired before proxy hunting can discover items automatically.
+- Proxy pool checks are user-triggered from the foreground screen. The periodic active-proxy monitor, automatic failover/hysteresis, 50-item reserve refill, and startup preflight before any Telegram network request remain outstanding.
+- No compile, lint, unit test, or device test has been run for these new integration commits. Do not publish or distribute this branch as a verified APK yet.
