@@ -19,7 +19,7 @@ public final class ProxyPoolRuntime {
 
     private ProxyPoolController controller;
     private boolean foreground;
-    private boolean activeCheckInFlight;
+    private boolean activeCheckInFlight;\n    private boolean hunterScanInFlight;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
@@ -63,8 +63,9 @@ public final class ProxyPoolRuntime {
         if (!foreground || controller == null) return;
 
         // The hunter is independent of automatic proxy activation and runs only in foreground.
-        if (controller.isHunterEnabled()) {
-            controller.scanSelectedChats((chats, messages, added) -> { });
+        if (controller.isHunterEnabled() && !hunterScanInFlight) {
+            hunterScanInFlight = true;
+            controller.scanSelectedChats((chats, messages, added) -> hunterScanInFlight = false);
         }
         if (!controller.isAutoEnabled()) {
             if (controller.isHunterEnabled()) scheduleNext();
