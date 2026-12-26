@@ -6,7 +6,7 @@ import android.os.SystemClock;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
+import java.net.HttpURLConnection;\nimport java.net.InetSocketAddress;\nimport java.net.Proxy;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -140,7 +140,7 @@ public final class ProxyPoolController {
             for (String source : getPublicSources()) {
                 HttpURLConnection connection = null;
                 try {
-                    connection = (HttpURLConnection) new URL(source).openConnection();
+                    connection = openSourceConnection(source);
                     connection.setInstanceFollowRedirects(true);
                     connection.setConnectTimeout(12000);
                     connection.setReadTimeout(15000);
@@ -175,6 +175,18 @@ public final class ProxyPoolController {
                 if (listener != null) listener.onFinished(finalChecked, finalAdded, finalFailed);
             });
         });
+    }
+
+    private static HttpURLConnection openSourceConnection(String source) throws Exception {
+        Proxy javaProxy = Proxy.NO_PROXY;
+        SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
+        if (SharedConfig.isProxyEnabled() && active != null && active.settings != null
+                && active.settings.getType() == ProxySettings.Type.SOCKS5
+                && active.settings.getUser().isEmpty() && active.settings.getPassword().isEmpty()) {
+            javaProxy = new Proxy(Proxy.Type.SOCKS,
+                    new InetSocketAddress(active.settings.getAddress(), active.settings.getPort()));
+        }
+        return (HttpURLConnection) new URL(source).openConnection(javaProxy);
     }
 
     private static String readSourceText(InputStream input) throws Exception {
