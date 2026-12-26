@@ -120,10 +120,11 @@ public final class ProxyPoolHunter {
             int readNow = 0;
             int addedNow = 0;
             for (TLRPC.Message message : result.messages) {
-                if (message == null || message.id <= completedCursor || message.noforwards) continue;
+                if (message == null || message.id <= completedCursor) continue;
                 pageHighest = Math.max(pageHighest, message.id);
                 pageOldest = Math.min(pageOldest, message.id);
                 readNow++;
+                if (message.noforwards) continue;
                 if (message.message != null && !message.message.isEmpty()) {
                     addedNow += controller.ingestAuthorizedMessageText(dialogId,
                             message.message, "Telegram dialog " + dialogId);
