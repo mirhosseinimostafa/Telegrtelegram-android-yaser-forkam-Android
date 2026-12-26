@@ -128,6 +128,16 @@ public class ProxyPoolActivity extends BaseFragment {
             }
         });
 
+        Button stopAuto = new Button(context);
+        stopAuto.setText("توقف مدیریت و چرخش خودکار پروکسی");
+        root.addView(stopAuto, new LinearLayout.LayoutParams(-1, dp(46)));
+        stopAuto.setOnClickListener(v -> {
+            controller.setAutoEnabled(false);
+            org.telegram.messenger.proxy.ProxyPoolRuntime.onBackground();
+            updateStatus();
+            Toast.makeText(getParentActivity(), "مدیریت خودکار متوقف شد؛ فهرست پروکسی‌های دستی تغییری نکرد", Toast.LENGTH_LONG).show();
+        });
+
         Button manual = new Button(context);
         manual.setText("تنظیمات پروکسی دستی تلگرام");
         root.addView(manual, new LinearLayout.LayoutParams(-1, dp(48)));
