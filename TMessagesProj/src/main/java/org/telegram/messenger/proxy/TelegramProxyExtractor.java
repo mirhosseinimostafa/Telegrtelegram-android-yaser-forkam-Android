@@ -23,9 +23,9 @@ public final class TelegramProxyExtractor {
             "(?i)(?:https?://(?:t\\.me|telegram\\.me|telegram\\.dog)/(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg://(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg:(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+)");
     private static final String HOST_PATTERN = "((?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9a-f:]+\\]))";
     private static final Pattern HOST_PORT_AUTH = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([^:\\s]+):([^:\\s]+)(?!\\S)");
+            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([^:\\s|]+):([^:\\s|]+)(?=$|[\\s,;|])");
     private static final Pattern HOST_PORT_SECRET = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([A-Za-z0-9_-]{16,128})(?!\\S)");
+            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([A-Za-z0-9_-]{16,128})(?=$|[\\s,;|])");
     private static final Pattern HOST_PORT = Pattern.compile(
             "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5})(?![:\\d])");
 
