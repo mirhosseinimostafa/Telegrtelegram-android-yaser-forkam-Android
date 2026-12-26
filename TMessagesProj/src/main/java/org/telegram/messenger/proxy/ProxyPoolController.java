@@ -37,7 +37,7 @@ public final class ProxyPoolController {
     private static final int MAX_CHECKS_PER_BATCH = 10;
     private static final String SOURCE_SET_KEY = "https_sources_v1";
     private static final int MAX_SOURCE_COUNT = 20;
-    private static final int MAX_SOURCE_BYTES = 1024 * 1024;
+    private static final int MAX_SOURCE_BYTES = 512 * 1024;
     private static final String[] DEFAULT_PUBLIC_SOURCES = {
             "https://raw.githubusercontent.com/tgmtproxy/telegram-mtproto-proxy-list/main/proxies.txt",
             "https://raw.githubusercontent.com/leshchenko1979/tgproxy/main/docs/proxies.txt",
@@ -144,8 +144,8 @@ public final class ProxyPoolController {
                 try {
                     connection = openSourceConnection(source);
                     connection.setInstanceFollowRedirects(false);
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(15000);
+                    connection.setConnectTimeout(8000);
+                    connection.setReadTimeout(10000);
                     connection.setRequestProperty("Accept", "text/plain, text/html, application/json");
                     int status = connection.getResponseCode();
                     if (status < 200 || status >= 300
