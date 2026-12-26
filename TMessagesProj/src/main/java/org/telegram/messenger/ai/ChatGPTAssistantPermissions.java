@@ -23,7 +23,7 @@ public final class ChatGPTAssistantPermissions {
 
     private static final String PREFS = "yaser_chatgpt_assistant_permissions";
     private static final String PREFIX = "grant_";
-    private static final String SELECTED_DIALOGS = "selected_dialog_ids";
+    private static final String SELECTED_DIALOGS = "selected_dialog_ids";\n    private static final String PROXY_HUNTER_DIALOGS = "proxy_hunter_dialog_ids";
     private final SharedPreferences preferences;
 
     public ChatGPTAssistantPermissions(Context context) {
@@ -97,6 +97,37 @@ public final class ChatGPTAssistantPermissions {
         return isGranted(Capability.SELECTED_CHATS)
                 && dialogId != 0L
                 && getSelectedDialogIds().contains(dialogId);
+    }
+
+    public void setProxyHunterDialogIds(Set<Long> dialogIds) {
+        if (dialogIds == null || dialogIds.isEmpty()) {
+            preferences.edit().remove(PROXY_HUNTER_DIALOGS).apply();
+            return;
+        }
+        Set<String> encoded = new HashSet<>();
+        for (Long id : dialogIds) {
+            if (id != null && id != 0L) encoded.add(Long.toString(id));
+        }
+        if (encoded.isEmpty()) preferences.edit().remove(PROXY_HUNTER_DIALOGS).apply();
+        else preferences.edit().putStringSet(PROXY_HUNTER_DIALOGS, encoded).apply();
+    }
+
+    public Set<Long> getProxyHunterDialogIds() {
+        if (!isGranted(Capability.PROXY_HUNTER)) return Collections.emptySet();
+        Set<String> stored = preferences.getStringSet(PROXY_HUNTER_DIALOGS, null);
+        if (stored == null || stored.isEmpty()) return Collections.emptySet();
+        Set<Long> result = new HashSet<>();
+        for (String value : new HashSet<>(stored)) {
+            try {
+                result.add(Long.parseLong(value));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    public boolean canScanDialog(long dialogId) {
+        return dialogId != 0L && getProxyHunterDialogIds().contains(dialogId);
     }
 
     /** Revokes every assistant capability and clears all chat selections. */
