@@ -113,6 +113,14 @@ public final class ProxyPoolRepository {
         return Collections.unmodifiableList(result);
     }
 
+    public synchronized Entry findEntry(ProxySettings settings) {
+        if (settings == null) return null;
+        for (Entry entry : readEntries()) {
+            if (entry.settings.equals(settings)) return entry;
+        }
+        return null;
+    }
+
     public synchronized void clearAutomaticPool() {
         secureStore.removeCredential(SECURE_PROFILE);
     }
