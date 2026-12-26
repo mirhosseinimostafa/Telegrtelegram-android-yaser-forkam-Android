@@ -143,7 +143,7 @@ public final class ProxyPoolController {
                 HttpURLConnection connection = null;
                 try {
                     connection = openSourceConnection(source);
-                    connection.setInstanceFollowRedirects(true);
+                    connection.setInstanceFollowRedirects(false);
                     connection.setConnectTimeout(12000);
                     connection.setReadTimeout(15000);
                     connection.setRequestProperty("Accept", "text/plain, text/html, application/json");
