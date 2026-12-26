@@ -29,7 +29,7 @@ import androidx.annotation.RequiresApi;
 import androidx.core.content.pm.ShortcutManagerCompat;
 
 import org.json.JSONObject;
-import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.ProxySettings;\nimport org.telegram.messenger.proxy.ProxyPoolRepository;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
@@ -1465,7 +1465,11 @@ public class SharedConfig {
         }
         if (currentProxy == null && proxySettings.isValid()) {
             ProxyInfo info = currentProxy = new ProxyInfo(proxySettings);
-            proxyList.add(0, info);
+            // Automatic candidates live in their encrypted pool, not the manual proxy list.
+            if (new ProxyPoolRepository(ApplicationLoader.applicationContext)
+                    .findEntry(proxySettings) == null) {
+                proxyList.add(0, info);
+            }
         }
     }
 
