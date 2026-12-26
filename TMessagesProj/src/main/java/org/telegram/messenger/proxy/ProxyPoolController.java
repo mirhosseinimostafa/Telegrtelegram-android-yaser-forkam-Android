@@ -21,7 +21,7 @@ import java.util.Set;
  * Connects authorized message-text extraction, encrypted pool storage,
  * Telegram's native proxy tester, and explicit activation.
  */
-public final class ProxyPoolController {
+public final class ProxyPoolController {\n    private static final long RESERVE_RECHECK_INTERVAL_MS = 2 * 60 * 1000L;\n    private static final int MAX_CHECKS_PER_BATCH = 10;
     public interface CheckListener {
         void onCheckFinished(int checked, int healthy, int removed);
     }
@@ -80,9 +80,21 @@ public final class ProxyPoolController {
     /** Native health checks only; call from a foreground screen/action. */
     public void checkPendingCandidates(CheckListener listener) {
         List<ProxyPoolRepository.Entry> entries = repository.getEntries();
-        java.util.ArrayList<ProxyPoolRepository.Entry> toCheck = new java.util.ArrayList<>();
+        long now = System.currentTimeMillis();
+        ArrayList<ProxyPoolRepository.Entry> due = new ArrayList<>();
         for (ProxyPoolRepository.Entry entry : entries) {
-            if (!entry.available && (excluded == null || !excluded.equals(entry.settings)) && beginCheck(entry.settings)) toCheck.add(entry);
+            boolean stale = entry.checkedAt == 0L || now - entry.checkedAt >= RESERVE_RECHECK_INTERVAL_MS;
+            if ((!entry.available || stale) && (excluded == null || !excluded.equals(entry.settings))) {
+                due.add(entry);
+            }
+        }
+        Collections.sort(due, Comparator
+                .comparing((ProxyPoolRepository.Entry entry) -> entry.available)
+                .thenComparingLong(entry -> entry.checkedAt));
+        ArrayList<ProxyPoolRepository.Entry> toCheck = new ArrayList<>();
+        for (ProxyPoolRepository.Entry entry : due) {
+            if (toCheck.size() >= MAX_CHECKS_PER_BATCH) break;
+            if (beginCheck(entry.settings)) toCheck.add(entry);
         }
         int pending = toCheck.size();
         if (pending == 0) {
