@@ -77,20 +77,24 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         root.setPadding(dp(14), dp(10), dp(14), dp(12));
         root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));
 
+        LinearLayout controlsContainer = new LinearLayout(context);
+        controlsContainer.setOrientation(LinearLayout.VERTICAL);
+        ScrollView controlsScroll = new ScrollView(context);
+
         TextView billingNote = new TextView(context);
         billingNote.setText("حالت گفتگوی عمومی با کلید API شخصی کار می‌کند؛ هزینه API جدا از اشتراک ChatGPT محاسبه می‌شود.");
         billingNote.setTextSize(12);
         billingNote.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
-        root.addView(billingNote, new LinearLayout.LayoutParams(-1, -2));
+        controlsContainer.addView(billingNote, new LinearLayout.LayoutParams(-1, -2));
 
         chatGptAccountStatus = new TextView(context);
         chatGptAccountStatus.setTextSize(13);
         chatGptAccountStatus.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
-        root.addView(chatGptAccountStatus, new LinearLayout.LayoutParams(-1, -2));
+        controlsContainer.addView(chatGptAccountStatus, new LinearLayout.LayoutParams(-1, -2));
 
         Button signInButton = new Button(context);
         signInButton.setText("ورود رسمی با حساب ChatGPT");
-        root.addView(signInButton, new LinearLayout.LayoutParams(-1, dp(44)));
+        controlsContainer.addView(signInButton, new LinearLayout.LayoutParams(-1, dp(44)));
         signInButton.setOnClickListener(v -> {
             signInButton.setEnabled(false);
             signInClient.signIn(getParentActivity(), new ChatGPTSignInWithChatGPT.Callback() {
@@ -120,7 +124,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button disconnectButton = new Button(context);
         disconnectButton.setText("قطع اتصال حساب ChatGPT");
-        root.addView(disconnectButton, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(disconnectButton, new LinearLayout.LayoutParams(-1, dp(40)));
         disconnectButton.setOnClickListener(v -> {
             signInClient.disconnectActive();
             updateChatGptAccountStatus();
@@ -135,11 +139,11 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         apiKeyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         LinearLayout.LayoutParams keyParams = new LinearLayout.LayoutParams(-1, dp(48));
         keyParams.topMargin = dp(8);
-        root.addView(apiKeyInput, keyParams);
+        controlsContainer.addView(apiKeyInput, keyParams);
 
         saveKeyButton = new Button(context);
         saveKeyButton.setText("ذخیره امن کلید API");
-        root.addView(saveKeyButton, new LinearLayout.LayoutParams(-1, dp(44)));
+        controlsContainer.addView(saveKeyButton, new LinearLayout.LayoutParams(-1, dp(44)));
         saveKeyButton.setOnClickListener(v -> {
             try {
                 client.saveApiKey(apiKeyInput.getText().toString());
@@ -152,29 +156,20 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button removeApiKeyButton = new Button(context);
         removeApiKeyButton.setText("حذف کلید API ذخیره‌شده");
-        root.addView(removeApiKeyButton, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(removeApiKeyButton, new LinearLayout.LayoutParams(-1, dp(40)));
         removeApiKeyButton.setOnClickListener(v -> {
             client.removeApiKey();
             Toast.makeText(getParentActivity(), "کلید API از حافظه امن حذف شد", Toast.LENGTH_SHORT).show();
         });
 
-        messagesScroll = new ScrollView(context);
-        messagesContainer = new LinearLayout(context);
-        messagesContainer.setOrientation(LinearLayout.VERTICAL);
-        messagesContainer.setPadding(0, dp(8), 0, dp(8));
-        messagesScroll.addView(messagesContainer, new ScrollView.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
-        scrollParams.topMargin = dp(8);
-        root.addView(messagesScroll, scrollParams);
-
         Button chooseAssistantChats = new Button(context);
         chooseAssistantChats.setText("انتخاب چت‌هایی که دستیار اجازه خواندنشان را دارد");
-        root.addView(chooseAssistantChats, new LinearLayout.LayoutParams(-1, dp(44)));
+        controlsContainer.addView(chooseAssistantChats, new LinearLayout.LayoutParams(-1, dp(44)));
         chooseAssistantChats.setOnClickListener(v -> openAssistantChatPicker());
 
         Button loadTelegramContext = new Button(context);
         loadTelegramContext.setText("افزودن ۱۵ پیام اخیر چت‌های مجاز به متن درخواست");
-        root.addView(loadTelegramContext, new LinearLayout.LayoutParams(-1, dp(44)));
+        controlsContainer.addView(loadTelegramContext, new LinearLayout.LayoutParams(-1, dp(44)));
         loadTelegramContext.setOnClickListener(v -> {
             loadTelegramContext.setEnabled(false);
             contextReader.readRecentSelectedChats(new TelegramAssistantContextReader.Callback() {
@@ -210,7 +205,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button summarizeWithPlan = new Button(context);
         summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
-        root.addView(summarizeWithPlan, new LinearLayout.LayoutParams(-1, dp(44)));
+        controlsContainer.addView(summarizeWithPlan, new LinearLayout.LayoutParams(-1, dp(44)));
         summarizeWithPlan.setOnClickListener(v -> {
             ChatGPTSignInWithChatGPT.Profile profile = signInClient.getActiveProfile();
             if (profile == null || !profile.planUsageGranted) {
@@ -251,7 +246,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button grantProxyStatus = new Button(context);
         grantProxyStatus.setText("اجازه مشاهده وضعیت مدیر پروکسی برای دستیار");
-        root.addView(grantProxyStatus, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(grantProxyStatus, new LinearLayout.LayoutParams(-1, dp(40)));
         grantProxyStatus.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                 .setTitle("مجوز مدیر پروکسی")
                 .setMessage("دستیار می‌تواند فقط تعداد پروکسی‌های سالم، ظرفیت مخزن و وضعیت روشن/خاموش را بخواند؛ تغییر اتصال نیازمند اقدام جداگانه شماست.")
@@ -262,7 +257,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button grantStorageStatus = new Button(context);
         grantStorageStatus.setText("اجازه بررسی وضعیت پوشه‌های فایل تلگرام");
-        root.addView(grantStorageStatus, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(grantStorageStatus, new LinearLayout.LayoutParams(-1, dp(40)));
         grantStorageStatus.setOnClickListener(v -> {
             if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
                 try {
@@ -287,7 +282,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button grantAppSettings = new Button(context);
         grantAppSettings.setText("اجازه مشاهده خلاصه تنظیمات برنامه");
-        root.addView(grantAppSettings, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(grantAppSettings, new LinearLayout.LayoutParams(-1, dp(40)));
         grantAppSettings.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                 .setTitle("مجوز تنظیمات برنامه")
                 .setMessage("دستیار فقط خلاصه‌ای از وضعیت ابزارهای داخلی را می‌خواند و اجازه تغییر تنظیمات بدون تأیید شما ندارد.")
@@ -298,7 +293,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button revokeAssistantChats = new Button(context);
         revokeAssistantChats.setText("لغو دسترسی دستیار به همه چت‌ها");
-        root.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
+        controlsContainer.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
         revokeAssistantChats.setOnClickListener(v -> {
             assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, false);
             updateTelegramContextStatus();
@@ -307,7 +302,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
 
         Button revokeAll = new Button(context);
         revokeAll.setText("قطع همه دسترسی‌ها و حذف کلیدها");
-        root.addView(revokeAll, new LinearLayout.LayoutParams(-1, dp(42)));
+        controlsContainer.addView(revokeAll, new LinearLayout.LayoutParams(-1, dp(42)));
         revokeAll.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                 .setTitle("قطع همه دسترسی‌ها")
                 .setMessage("ورود ChatGPT، کلید API و مجوزهای دسترسی دستیار به چت‌ها لغو می‌شوند. تاریخچه محلی گفتگوها حذف نمی‌شود.")
@@ -324,8 +319,20 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         telegramContextStatus = new TextView(context);
         telegramContextStatus.setTextSize(12);
         telegramContextStatus.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
-        root.addView(telegramContextStatus, new LinearLayout.LayoutParams(-1, -2));
+        controlsContainer.addView(telegramContextStatus, new LinearLayout.LayoutParams(-1, -2));
         updateTelegramContextStatus();
+
+        controlsScroll.addView(controlsContainer, new ScrollView.LayoutParams(-1, -2));
+        root.addView(controlsScroll, new LinearLayout.LayoutParams(-1, dp(220)));
+
+        messagesScroll = new ScrollView(context);
+        messagesContainer = new LinearLayout(context);
+        messagesContainer.setOrientation(LinearLayout.VERTICAL);
+        messagesContainer.setPadding(0, dp(8), 0, dp(8));
+        messagesScroll.addView(messagesContainer, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        scrollParams.topMargin = dp(8);
+        root.addView(messagesScroll, scrollParams);
 
         promptInput = new EditText(context);
         promptInput.setTextSize(15);
