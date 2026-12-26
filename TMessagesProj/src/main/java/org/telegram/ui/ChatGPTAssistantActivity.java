@@ -224,7 +224,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                                 if (fragmentView == null) return;
                                 summarizeWithPlan.setEnabled(true);
                                 summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
-                                addMessage("خلاصه ChatGPT", result, false);
+                                client.saveAssistantMessage(conversationId, result);\n                                addMessage("خلاصه ChatGPT", result, false);
                             });
                         }
 
@@ -281,6 +281,14 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             messagesContainer.removeAllViews();
         });
 
+        TextView previousChats = new TextView(context);
+        previousChats.setText("گفتگوهای قبلی");
+        previousChats.setTextSize(13);
+        previousChats.setGravity(Gravity.CENTER);
+        previousChats.setPadding(0, dp(8), 0, dp(4));
+        root.addView(previousChats, new LinearLayout.LayoutParams(-1, -2));
+        previousChats.setOnClickListener(v -> showPreviousConversations());
+
         fragmentView = root;
         return fragmentView;
     }
@@ -322,6 +330,30 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         telegramContextStatus.setText("دسترسی خواندن چت‌ها: "
                 + (assistantPermissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)
                 ? "فعال برای " + count + " گفت‌وگو" : "خاموش"));
+    }
+
+    private void showPreviousConversations() {
+        List<ChatGPTConversationStore.Conversation> conversations = client.listConversations(50);
+        if (conversations.isEmpty()) {
+            Toast.makeText(getParentActivity(), "گفتگوی ذخیره‌شده‌ای وجود ندارد", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] titles = new String[conversations.size()];
+        for (int i = 0; i < conversations.size(); i++) {
+            titles[i] = conversations.get(i).title;
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("انتخاب گفت‌وگو")
+                .setItems(titles, (dialog, which) -> {
+                    if (which < 0 || which >= conversations.size()) return;
+                    conversationId = conversations.get(which).id;
+                    messagesContainer.removeAllViews();
+                    for (ChatGPTConversationStore.Message message : client.getMessages(conversationId, 200)) {
+                        String title = ChatGPTConversationStore.ROLE_USER.equals(message.role) ? "شما"
+                                : ChatGPTConversationStore.ROLE_ASSISTANT.equals(message.role) ? "دستیار" : "ابزار";
+                        addMessage(title, message.content, ChatGPTConversationStore.ROLE_USER.equals(message.role));
+                    }
+                }).show();
     }
 
     private void updateChatGptAccountStatus() {
