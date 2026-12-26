@@ -21,8 +21,13 @@ import java.util.regex.Pattern;
 public final class TelegramProxyExtractor {
     private static final Pattern TELEGRAM_LINK = Pattern.compile(
             "(?i)(?:https?://(?:t\\.me|telegram\\.me|telegram\\.dog)/(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+|tg://(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+|tg:(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+)");
+    private static final String HOST_PATTERN = "((?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\\\[[0-9a-f:]+\\\\]))";
+    private static final Pattern HOST_PORT_AUTH = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\\\d{1,5}):([^:\\s]+):([^:\\s]+)(?!\\S)");
+    private static final Pattern HOST_PORT_SECRET = Pattern.compile(
+            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\\\d{1,5}):([A-Za-z0-9_-]{16,128})(?!\\S)");
     private static final Pattern HOST_PORT = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_./-])((?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9a-f:]+\\])):(\\d{1,5})(?!\\d)");
+            "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\\\d{1,5})(?![:\\\\d])");
 
     public static final class Candidate {
         public final ProxySettings settings;
@@ -58,31 +63,64 @@ public final class TelegramProxyExtractor {
             addIfValid(unique, settings, raw, links.start(), links.start() + raw.length());
         }
 
+        Matcher authenticated = HOST_PORT_AUTH.matcher(text);
+        while (authenticated.find()) {
+            String host = normalizeHost(authenticated.group(1));
+            int port = parsePort(authenticated.group(2));
+            if (port <= 0) continue;
+            ProxySettings settings = ProxySettings.builder()
+                    .setType(ProxySettings.Type.SOCKS5)
+                    .setAddress(host)
+                    .setPort(port)
+                    .setUser(authenticated.group(3))
+                    .setPassword(authenticated.group(4))
+                    .build();
+            addIfValid(unique, settings, authenticated.group(), authenticated.start(), authenticated.end());
+        }
+
+        Matcher mtproto = HOST_PORT_SECRET.matcher(text);
+        while (mtproto.find()) {
+            String host = normalizeHost(mtproto.group(1));
+            int port = parsePort(mtproto.group(2));
+            if (port <= 0) continue;
+            ProxySettings settings = ProxySettings.builder()
+                    .setType(ProxySettings.Type.MTPROTO)
+                    .setAddress(host)
+                    .setPort(port)
+                    .setSecret(mtproto.group(3))
+                    .build();
+            addIfValid(unique, settings, mtproto.group(), mtproto.start(), mtproto.end());
+        }
+
         Matcher hosts = HOST_PORT.matcher(text);
         while (hosts.find()) {
-            String host = hosts.group(1);
-            if (host.startsWith("[") && host.endsWith("]")) {
-                host = host.substring(1, host.length() - 1);
-            }
-            int port;
-            try {
-                port = Integer.parseInt(hosts.group(2));
-            } catch (NumberFormatException ignored) {
-                continue;
-            }
-            if (port < 1 || port > 65535) {
-                continue;
-            }
+            String host = normalizeHost(hosts.group(1));
+            int port = parsePort(hosts.group(2));
+            if (port <= 0) continue;
             ProxySettings settings = ProxySettings.builder()
                     .setType(ProxySettings.Type.SOCKS5)
                     .setAddress(host)
                     .setPort(port)
                     .build();
-            if (settings.isValid()) {
-                addIfValid(unique, settings, hosts.group(), hosts.start(), hosts.end());
-            }
+            addIfValid(unique, settings, hosts.group(), hosts.start(), hosts.end());
         }
         return new ArrayList<>(unique.values());
+    }
+
+    private static String normalizeHost(String host) {
+        if (host != null && host.startsWith("[") && host.endsWith("]")) {
+            return host.substring(1, host.length() - 1);
+        }
+        return host == null ? "" : host;
+    }
+
+    private static int parsePort(String value) {
+        try {
+            int port = Integer.parseInt(value);
+            return port >= 1 && port <= 65535 ? port : -1;
+        } catch (Exception ignored) {
+            return -1;
+        }
     }
 
     private static void addIfValid(Map<ProxySettings, Candidate> unique,
