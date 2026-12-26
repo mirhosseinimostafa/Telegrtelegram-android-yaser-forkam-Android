@@ -63,6 +63,10 @@ public final class ProxyPoolRuntime {
         AndroidUtilities.cancelRunOnUIThread(runtime.monitorRunnable);
     }
 
+    public static boolean isForeground() {
+        return INSTANCE.foreground;
+    }
+
     private void runMonitor() {
         if (!foreground || controller == null) return;
 
