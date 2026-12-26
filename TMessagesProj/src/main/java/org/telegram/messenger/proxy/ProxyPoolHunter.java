@@ -3,7 +3,7 @@ package org.telegram.messenger.proxy;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.AndroidUtilities;\nimport org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
@@ -59,7 +59,19 @@ public final class ProxyPoolHunter {
         }
         long dialogId = dialogs.get(index);
         int account = UserConfig.selectedAccount;
-        TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(dialogId);
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            scanNext(dialogs, index + 1, messagesRead, proxiesAdded, listener);
+            return;
+        }
+        MessagesController messagesController = MessagesController.getInstance(account);
+        if (dialogId < 0) {
+            TLRPC.Chat chat = messagesController.getChat(-dialogId);
+            if (chat != null && chat.noforwards) {
+                scanNext(dialogs, index + 1, messagesRead, proxiesAdded, listener);
+                return;
+            }
+        }
+        TLRPC.InputPeer peer = messagesController.getInputPeer(dialogId);
         if (peer == null || !permissions.canScanDialog(dialogId)) {
             scanNext(dialogs, index + 1, messagesRead, proxiesAdded, listener);
             return;
@@ -107,7 +119,7 @@ public final class ProxyPoolHunter {
             int readNow = 0;
             int addedNow = 0;
             for (TLRPC.Message message : result.messages) {
-                if (message == null || message.id <= completedCursor) continue;
+                if (message == null || message.id <= completedCursor || message.noforwards) continue;
                 pageHighest = Math.max(pageHighest, message.id);
                 pageOldest = Math.min(pageOldest, message.id);
                 readNow++;
