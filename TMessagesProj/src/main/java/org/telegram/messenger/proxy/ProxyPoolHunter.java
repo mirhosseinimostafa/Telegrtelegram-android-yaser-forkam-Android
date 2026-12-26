@@ -26,7 +26,7 @@ public final class ProxyPoolHunter {
 
     private static final String PREFS = "yaser_proxy_hunter_cursor";
     private static final int PAGE_SIZE = 100;
-    private static final int MAX_PAGES_PER_CHAT_PER_SCAN = 5;
+    private static final int MAX_PAGES_PER_CHAT_PER_SCAN = 2;
 
     private final ProxyPoolController controller;
     private final ChatGPTAssistantPermissions permissions;
