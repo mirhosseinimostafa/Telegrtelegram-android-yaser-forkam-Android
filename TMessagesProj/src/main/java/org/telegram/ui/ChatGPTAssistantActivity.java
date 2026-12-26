@@ -109,7 +109,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                         signInButton.setEnabled(true);
                         updateChatGptAccountStatus();
                         String message = profile.planUsageGranted
-                                ? "حساب شناسایی شد و مجوز استفاده از پلن در توکن وجود دارد؛ اتصال درخواست‌های مخصوص تلگرام هنوز در حال تکمیل است."
+                                ? "حساب شناسایی شد و مجوز استفاده از پلن در توکن وجود دارد؛ خلاصه‌سازی پیام‌های انتخاب‌شده با این مجوز فعال است."
                                 : "حساب شناسایی شد؛ مجوز استفاده از پلن در توکن اعطا نشده است.";
                         Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
                     });
