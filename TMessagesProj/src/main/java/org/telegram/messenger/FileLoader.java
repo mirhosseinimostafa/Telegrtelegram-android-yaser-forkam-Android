@@ -1127,9 +1127,10 @@ public class FileLoader extends BaseController {
                 }
             }
 
-            if (SaveToGallerySettingsHelper.needSave(flag, metadata, messageObject, currentAccount)) {
-                return true;
-            }
+            // Automatically save eligible ordinary photos and videos to shared media storage.
+            // Encrypted chats, no-forward messages, voice notes, round videos and stickers
+            // are excluded by the checks above.
+            return true;
         }
         return false;
     }
