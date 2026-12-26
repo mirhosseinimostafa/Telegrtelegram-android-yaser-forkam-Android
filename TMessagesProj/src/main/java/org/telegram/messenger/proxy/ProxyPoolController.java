@@ -306,6 +306,7 @@ public final class ProxyPoolController {
     }
 
     public void clearAutomaticPool() {
+        setAutoEnabled(false);
         repository.clearAutomaticPool();
     }
 
