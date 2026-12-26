@@ -805,8 +805,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
         items.add(UItem.asShadow(null));
         items.add(UItem.asHeader("ابزارهای هوشمند"));
-        items.add(SettingCell.Factory.of(26, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_chat, "دستیار هوشمند ChatGPT", "گفتگوی مستقل با کلید API شخصی"));
-        items.add(SettingCell.Factory.of(27, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_data, "مدیر هوشمند پروکسی", "مخزن خودکار و آزمایش پروکسی‌ها"));
+        items.add(SettingCell.Factory.of(26, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_language, "دستیار هوشمند ChatGPT", "گفتگوی مستقل با کلید API شخصی"));
+        items.add(SettingCell.Factory.of(27, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_power, "مدیر هوشمند پروکسی", "مخزن خودکار و آزمایش پروکسی‌ها"));
 
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
