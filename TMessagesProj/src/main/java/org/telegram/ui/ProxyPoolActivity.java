@@ -2,7 +2,8 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-import android.content.Context;\nimport android.os.Bundle;
+import android.content.Context;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -10,12 +11,15 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.telegram.messenger.R;\nimport org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.R;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.proxy.ProxyPoolController;
 import org.telegram.messenger.proxy.ProxyPoolRepository;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;\nimport java.util.ArrayList;\nimport java.util.HashSet;
+import org.telegram.ui.ActionBar.Theme;
+import java.util.ArrayList;
+import java.util.HashSet;
 
 /** Foreground-only controls for the separate automatic proxy candidate pool. */
 public class ProxyPoolActivity extends BaseFragment {
