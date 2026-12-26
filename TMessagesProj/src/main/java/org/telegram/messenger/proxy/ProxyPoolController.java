@@ -28,13 +28,13 @@ public final class ProxyPoolController {
 
     private static volatile ProxyPoolController instance;
     private final ProxyPoolRepository repository;
-    private final ChatGPTAssistantPermissions permissions;
+    private final ChatGPTAssistantPermissions permissions;\n    private final ProxyPoolHunter hunter;
     private final Set<ProxySettings> checksInFlight = new HashSet<>();
 
     private ProxyPoolController(Context context) {
         Context appContext = context.getApplicationContext();
         repository = new ProxyPoolRepository(appContext);
-        permissions = new ChatGPTAssistantPermissions(appContext);
+        permissions = new ChatGPTAssistantPermissions(appContext);\n        hunter = new ProxyPoolHunter(appContext, this);
     }
 
     public static ProxyPoolController getInstance(Context context) {
@@ -129,6 +129,22 @@ public final class ProxyPoolController {
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyChangedByRotation);
         return true;
+    }
+
+    public void scanSelectedChats(ProxyPoolHunter.Listener listener) {
+        hunter.scanSelectedChats(listener);
+    }
+
+    public void setSelectedChats(java.util.Set<Long> dialogIds, boolean enableHunter) {
+        permissions.setSelectedDialogIds(dialogIds);
+        permissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS,
+                dialogIds != null && !dialogIds.isEmpty());
+        permissions.setGranted(ChatGPTAssistantPermissions.Capability.PROXY_HUNTER,
+                enableHunter && dialogIds != null && !dialogIds.isEmpty());
+    }
+
+    public java.util.Set<Long> getSelectedChats() {
+        return permissions.getSelectedDialogIds();
     }
 
     public void clearAutomaticPool() {
