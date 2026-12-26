@@ -2,7 +2,8 @@ package org.telegram.messenger.proxy;
 
 import android.content.Context;
 
-import org.telegram.messenger.AndroidUtilities;\nimport android.os.SystemClock;
+import org.telegram.messenger.AndroidUtilities;
+import android.os.SystemClock;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
@@ -20,7 +21,9 @@ public final class ProxyPoolRuntime {
     private ProxyPoolController controller;
     private boolean foreground;
     private boolean activeCheckInFlight;
-    private boolean hunterScanInFlight;\n    private boolean sourceRefreshInFlight;\n    private long lastSourceRefreshAt;
+    private boolean hunterScanInFlight;
+    private boolean sourceRefreshInFlight;
+    private long lastSourceRefreshAt;
     private final Runnable monitorRunnable = this::runMonitor;
 
     private ProxyPoolRuntime() {
