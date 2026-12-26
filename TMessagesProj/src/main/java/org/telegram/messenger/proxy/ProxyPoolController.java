@@ -157,6 +157,11 @@ public final class ProxyPoolController {\n    private static final long RESERVE_
         return permissions.getProxyHunterDialogIds();
     }
 
+    public boolean isHunterEnabled() {
+        return permissions.isGranted(ChatGPTAssistantPermissions.Capability.PROXY_HUNTER)
+                && !permissions.getProxyHunterDialogIds().isEmpty();
+    }
+
     public boolean isAutoEnabled() {
         return modePreferences.getBoolean("auto_enabled", false);
     }
