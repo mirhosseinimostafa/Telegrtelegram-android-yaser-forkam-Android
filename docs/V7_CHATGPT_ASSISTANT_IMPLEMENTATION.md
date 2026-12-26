@@ -1,76 +1,45 @@
-# Version 7 — ChatGPT assistant integration
+# Version 7 integration status
 
-## Scope
-Build an in-app assistant for this Telegram-derived Android client. The assistant is opt-in, user-controlled, and isolated from Telegram's native messaging/network stack.
+Base: Build 6 commit `e7c0c19018a8512ce711d8379cc6e02ee4886e59`
+Development branch: `yaser-v7-development`
 
-## Authentication and inference modes
-1. Implement the documented open-source Sign in with ChatGPT (SIWC) flow:
-   - Stable per-installation host UUID; browser authorization; state, nonce, and PKCE S256; documented HTTP loopback callback.
-   - Persist the issued client ID per verified account; never persist `dynamic_agent_client` as the issued ID.
-   - Validate ID-token signature/JWKS, issuer, audience, expiry, nonce, and subject before accepting a profile.
-   - Request plan-use scopes only with explicit consent; enable plan inference only if the returned grants include `chatgpt.tokens.use.direct`.
-   - Keep access/refresh credentials local and encrypted with Android Keystore-backed storage. Never log, export, sync, or commit credentials.
-   - Provide disconnect, account switch, consent status, and usage-management controls.
-2. SIWC plan usage is limited to relevant functionality in this connected app. Do not expose the plan token as a general-purpose API, proxy it to unrelated tools/users, pool it, or resell it.
-3. For unrestricted general-purpose chat across arbitrary topics, provide a separate OpenAI API mode using the user's own API key or a user-controlled backend. Clearly disclose separate API billing. Never embed a shared developer key in the APK.
-4. Do not claim or implement access to the user's ChatGPT conversation history or memories: SIWC does not grant that access. Maintain the Telegram app assistant's own local conversation history.
+## Integrated code now present on this branch
 
-## Assistant permissions
-- Separate permission toggles and confirmation gates for selected Telegram chats/messages, local files, proxy manager, proxy hunter, and app settings.
-- Default deny. The user selects chats/messages or a bounded scope; never upload all Telegram conversations by default.
-- Destructive or externally visible operations require final confirmation.
-- Provide a permission/activity log and a global disconnect/revoke control.
-- Requests must originate from the authenticated user's own activity. Background automation requires express consent and must remain user-controlled.
+### ChatGPT assistant
+- Added a Settings entry and an in-app assistant screen.
+- General-purpose chat uses the user's own OpenAI API key (BYOK), encrypted with Android Keystore. API billing is separate from a ChatGPT subscription; no shared developer key is embedded.
+- Added local SQLite conversation history, previous-conversation navigation, and a new-conversation action. This is independent of ChatGPT account history and memories.
+- Added Sign in with ChatGPT using loopback Authorization Code + PKCE, dynamic client registration, stable host ID, OIDC/JWKS signature validation, state/nonce checks, encrypted local token storage, account-bound reauthorization, and refresh-token rotation.
+- Identity sign-in is kept separate from the optional plan-usage scopes. Plan tokens are used only for Telegram-specific tasks (currently summarizing user-selected Telegram messages) through the Responses API; arbitrary general chat stays on BYOK.
+- Added separate, default-deny grants for selected Telegram chats, local-folder status, proxy-manager status, proxy hunting, and app-settings status.
+- The user selects assistant-readable chats separately from proxy-hunter chats. The assistant loads up to 15 recent text messages per selected chat into the editable prompt field; the user must review and press Send before BYOK upload. Secret chats and no-forward/protected content are skipped.
+- Added an allowlisted function-tool router: read proxy-pool status, scan only user-authorized proxy-hunter chats after explicit proxy-search intent, inspect standard Telegram media-folder status, and read a limited app-settings summary. No arbitrary code execution or unrestricted file access.
+- Added explicit API-key removal, local SIWC disconnect, chat permission revocation, and global assistant permission/key cleanup.
 
-## Android implementation plan
-1. Inspect the exact Build 6 baseline and module configuration.
-2. Add an isolated assistant package: account profiles, secure credential storage, authorization, model requests, local history, and permission-gated Telegram tools.
-3. Implement OAuth callback lifecycle and secure token storage; test PKCE/state/nonce, token expiry/refresh, account isolation, and revocation.
-4. Add native assistant and settings screens without changing Telegram message transport.
-5. Add streaming model responses and safe allowlisted tool routing. Validate arguments; require user confirmation for sensitive actions.
-6. Add API-key mode separately, with encrypted local storage and clear billing disclosure.
-7. Run compile, unit, lint, and security checks; only then produce one integrated APK for device testing.
+### Automatic proxy manager and hunter
+- Added a separate encrypted automatic candidate pool (capacity 50), distinct from the manual Telegram proxy list.
+- Extracts Telegram proxy deep links, SOCKS5 URI/user-password forms, raw host:port, host:port:user:pass, and host:port:MTProto-secret text records. Attachments are not downloaded or executed.
+- Added six preloaded public HTTPS text feeds plus user-configurable HTTPS sources (up to 20). Sources are size-limited to 512 KiB each, use bounded timeouts, reject HTTP redirects, and are parsed as text only. The manager refreshes configured feeds every 15 minutes while the app is foreground and proxy management or hunting is enabled.
+- If the current proxy is an unauthenticated SOCKS5 proxy, public HTTPS source fetching can use it. MTProto proxies do not proxy arbitrary HTTPS requests; those source fetches rely on the device's system network/VPN.
+- Added user-selected channel/group scanning with a separate proxy-hunter allowlist. Scanning is incremental, persists per-chat cursors, processes up to 500 messages per chat per scan, skips secret and no-forward/protected chats, and never downloads attachments.
+- Candidates are checked with Telegram's native `ConnectionsManager.checkProxy`, not a TCP-port-only test. Reserve checks run in batches of at most 10; healthy reserves are rechecked after two minutes. The active automatic proxy is checked every minute while foregrounded.
+- A failed active proxy triggers failover to the fastest already-verified reserve. A candidate is quarantined after its first consecutive failure and removed after the second.
+- Startup preflight restores a previously verified automatic proxy before push/account network activity, when the automatic proxy was enabled and still selected. Manual proxy selections and the user's manual list are preserved. Monitoring and hunting stop when the app backgrounds.
+- Added UI for manual proxy-link input, HTTPS source management, selected-chat hunting, testing, activation, and stopping automatic management.
 
-## Non-goals
-- No scraping or importing ChatGPT account conversations/memories.
-- No password, cookie, or browser-session extraction.
-- No server-side storage of SIWC tokens.
-- No sharing, pooling, or reselling of one user's plan usage.
-- No APK build until integrated implementation and checks are complete.
+### Build 6 storage behavior retained
+- Existing Build 6 public Telegram media paths and all-files-access flow remain the base.
+- Automatic deletion of cached media remains disabled as implemented in Build 6.
 
-## Primary references
-- OpenAI cookbook: https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt
-- SIWC open-source registration: https://developers.openai.com/siwc/token-sharing-open-source/sign-in
-- SIWC terms: https://openai.com/policies/sign-in-with-chatgpt-terms/
+## Still incomplete / not yet verified
 
+- No compile, lint, unit test, instrumentation test, or device test has been run for this integration branch. No APK has been built.
+- Telegram message attachments (TXT/JSON and other files) are not yet downloaded or parsed by the proxy hunter.
+- The assistant's local-file tool currently reports standard Telegram folder status/counts only; it does not yet read file contents, PDFs, images, or media for model analysis.
+- The assistant does not yet have streaming responses or a model selector. The general BYOK chat currently uses a fixed Chat Completions model.
+- SIWC local disconnect removes stored credentials; a documented remote token-revocation call has not been added.
+- Public proxy sources are untrusted. A successful native connectivity test does not prove the proxy operator is trustworthy or guarantee privacy.
+- Public HTTPS source fetching through Telegram's MTProto proxy is not supported; use a system VPN/network or an unauthenticated SOCKS5 proxy for those feeds.
+- Full end-to-end startup ordering, automatic failover timing, Telegram account variants, and storage behavior still require a single integrated build and real-device validation.
 
-## Version 7 implementation status
-
-### Implemented on the development branch
-- `ChatGPTSecureStore`: per-installation host ID and AES/GCM credentials encrypted with Android Keystore.
-- `ChatGPTAssistantPermissions`: default-deny capability grants and selected-dialog allowlist.
-- `ChatGPTConversationStore`: separate local SQLite history, bounded reads, per-conversation deletion, and explicit full-history deletion. This is not ChatGPT account history.
-- `TelegramProxyExtractor`: parses Telegram proxy deep links and plain host:port candidates from text. It does not fetch attachments, connect to hosts, or activate proxies.
-- `ProxyPoolRepository`: persistent automatic candidate pool, separate from the manual proxy list, capacity-limited, with measured availability and two-failure quarantine/removal policy.
-
-### Not yet integrated or verified
-- These classes are foundations; UI entry points, OAuth registration/callback/token validation/refresh/revocation, model transport and streaming, permission-enforced tool routing, message/source scanning, native proxy health-check scheduling, startup preflight, and end-to-end tests remain to be implemented.
-- No APK has been built from this branch. No compile or device test has been claimed.
-
-
-## Additional integration work completed
-
-- Added a Settings entry for the in-app assistant and automatic proxy manager.
-- Added an assistant chat screen backed by the local SQLite conversation store and the user's own OpenAI API key. The key is encrypted with Android Keystore. This is a separate API-billing mode; it is not Sign in with ChatGPT and does not consume a ChatGPT subscription.
-- Added a proxy-pool screen for foreground native Telegram proxy checks, explicit activation of the best healthy candidate, and user-pasted Telegram proxy links / host:port candidates.
-- Connected proxy-link extraction to the encrypted automatic pool and Telegram's native `ConnectionsManager.checkProxy` health check.
-- Automatic proxy credentials are encrypted at rest. The automatic pool remains separate from the user's manual proxy list.
-- Message ingestion now requires both the selected-dialog allowlist and the explicit proxy-hunter capability.
-
-## Still outstanding before an integrated release build
-
-- The assistant does not yet implement SIWC OAuth, token refresh/revocation, or subscription-plan inference.
-- The assistant screen currently uses a non-streaming API-key request. Streaming, model selection, API-key removal UI, and richer conversation-history navigation remain.
-- No Telegram message/channel scanner currently calls the authorized ingestion method. Chat selection UI and bounded incremental scanning must be wired before proxy hunting can discover items automatically. Users can currently paste proxy links manually into the pool screen.
-- Proxy pool checks are user-triggered from the foreground screen. The periodic active-proxy monitor, automatic failover/hysteresis, 50-item reserve refill, and startup preflight before any Telegram network request remain outstanding.
-- No compile, lint, unit test, or device test has been run for these new integration commits. Do not publish or distribute this branch as a verified APK yet.
+Do not publish this branch or distribute an APK as verified until the compile and device checks pass.
