@@ -249,6 +249,53 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                     });
         });
 
+        Button grantProxyStatus = new Button(context);
+        grantProxyStatus.setText("اجازه مشاهده وضعیت مدیر پروکسی برای دستیار");
+        root.addView(grantProxyStatus, new LinearLayout.LayoutParams(-1, dp(40)));
+        grantProxyStatus.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("مجوز مدیر پروکسی")
+                .setMessage("دستیار می‌تواند فقط تعداد پروکسی‌های سالم، ظرفیت مخزن و وضعیت روشن/خاموش را بخواند؛ تغییر اتصال نیازمند اقدام جداگانه شماست.")
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("اجازه می‌دهم", (dialog, which) ->
+                        assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.PROXY_MANAGER, true))
+                .show());
+
+        Button grantStorageStatus = new Button(context);
+        grantStorageStatus.setText("اجازه بررسی وضعیت پوشه‌های فایل تلگرام");
+        root.addView(grantStorageStatus, new LinearLayout.LayoutParams(-1, dp(40)));
+        grantStorageStatus.setOnClickListener(v -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
+                try {
+                    startActivity(new android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:" + getParentActivity().getPackageName())));
+                } catch (Exception e) {
+                    startActivity(new android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                }
+                Toast.makeText(getParentActivity(), "پس از فعال‌کردن مجوز، دوباره این گزینه را بزن", Toast.LENGTH_LONG).show();
+                return;
+            }
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("مجوز فایل‌های تلگرام")
+                    .setMessage("دستیار فقط وضعیت و تعداد موارد پوشه‌های رسانه استاندارد تلگرام را می‌خواند؛ محتوای فایل‌ها بدون انتخاب و تأیید جداگانه ارسال نمی‌شود.")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("اجازه می‌دهم", (dialog, which) ->
+                            assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.LOCAL_FILES, true))
+                    .show();
+        });
+
+        Button grantAppSettings = new Button(context);
+        grantAppSettings.setText("اجازه مشاهده خلاصه تنظیمات برنامه");
+        root.addView(grantAppSettings, new LinearLayout.LayoutParams(-1, dp(40)));
+        grantAppSettings.setOnClickListener(v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("مجوز تنظیمات برنامه")
+                .setMessage("دستیار فقط خلاصه‌ای از وضعیت ابزارهای داخلی را می‌خواند و اجازه تغییر تنظیمات بدون تأیید شما ندارد.")
+                .setNegativeButton("انصراف", null)
+                .setPositiveButton("اجازه می‌دهم", (dialog, which) ->
+                        assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.APP_SETTINGS, true))
+                .show());
+
         Button revokeAssistantChats = new Button(context);
         revokeAssistantChats.setText("لغو دسترسی دستیار به همه چت‌ها");
         root.addView(revokeAssistantChats, new LinearLayout.LayoutParams(-1, dp(40)));
