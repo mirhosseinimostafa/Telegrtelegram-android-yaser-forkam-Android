@@ -2,7 +2,7 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-import android.content.Context;
+import android.content.Context;\nimport android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -10,12 +10,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.telegram.messenger.R;
+import org.telegram.messenger.R;\nimport org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.proxy.ProxyPoolController;
 import org.telegram.messenger.proxy.ProxyPoolRepository;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.Theme;\nimport java.util.ArrayList;\nimport java.util.HashSet;
 
 /** Foreground-only controls for the separate automatic proxy candidate pool. */
 public class ProxyPoolActivity extends BaseFragment {
@@ -73,6 +73,35 @@ public class ProxyPoolActivity extends BaseFragment {
             if (added > 0) proxyInput.setText("");
         });
 
+        Button chooseChats = new Button(context);
+        chooseChats.setText("انتخاب کانال‌ها و گروه‌های مجاز برای شکار پروکسی");
+        root.addView(chooseChats, new LinearLayout.LayoutParams(-1, dp(48)));
+        chooseChats.setOnClickListener(v -> openChatPicker());
+
+        Button scanChats = new Button(context);
+        scanChats.setText("جست‌وجوی لینک پروکسی در پیام‌های جدید");
+        root.addView(scanChats, new LinearLayout.LayoutParams(-1, dp(48)));
+        scanChats.setOnClickListener(v -> {
+            scanChats.setEnabled(false);
+            status.setText("در حال بررسی پیام‌های جدید چت‌های انتخاب‌شده...");
+            controller.scanSelectedChats((chats, messages, added) -> {
+                scanChats.setEnabled(true);
+                updateStatus();
+                Toast.makeText(getParentActivity(), "چت بررسی‌شده: " + chats
+                        + " | پیام بررسی‌شده: " + messages
+                        + " | پروکسی جدید: " + added, Toast.LENGTH_LONG).show();
+            });
+        });
+
+        Button revokeHunter = new Button(context);
+        revokeHunter.setText("لغو دسترسی شکارچی به چت‌ها");
+        root.addView(revokeHunter, new LinearLayout.LayoutParams(-1, dp(44)));
+        revokeHunter.setOnClickListener(v -> {
+            controller.setSelectedChats(new HashSet<>(), false);
+            updateStatus();
+            Toast.makeText(getParentActivity(), "دسترسی شکارچی لغو شد", Toast.LENGTH_SHORT).show();
+        });
+
         Button check = new Button(context);
         check.setText("آزمایش پروکسی‌های ذخیره‌شده");
         root.addView(check, new LinearLayout.LayoutParams(-1, dp(48)));
@@ -128,6 +157,31 @@ public class ProxyPoolActivity extends BaseFragment {
         fragmentView = root;
         updateStatus();
         return fragmentView;
+    }
+
+    private void openChatPicker() {
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        args.putInt("messagesCount", 1);
+        args.putBoolean("canSelectTopics", false);
+        DialogsActivity picker = new DialogsActivity(args);
+        picker.allowChannels = true;
+        picker.allowGroups = true;
+        picker.allowMegagroups = true;
+        picker.allowUsers = false;
+        picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            HashSet<Long> selected = new HashSet<>();
+            for (MessagesStorage.TopicKey key : dids) {
+                if (key != null && key.dialogId != 0) selected.add(key.dialogId);
+            }
+            controller.setSelectedChats(selected, true);
+            updateStatus();
+            Toast.makeText(getParentActivity(), "دسترسی شکار پروکسی برای " + selected.size()
+                    + " گفت‌وگو فعال شد", Toast.LENGTH_LONG).show();
+            return true;
+        });
+        presentFragment(picker);
     }
 
     private void updateStatus() {
