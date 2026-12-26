@@ -96,7 +96,7 @@ public final class ProxyPoolRuntime {
 
         if (activeEntry == null || !SharedConfig.isProxyEnabled()) {
             // Respect a manual proxy selection or an explicit user disconnect.
-            if (controller.isHunterEnabled()) scheduleNext();
+            scheduleNext();
             return;
         }
         if (activeCheckInFlight) {
