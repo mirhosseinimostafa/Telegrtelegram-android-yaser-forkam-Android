@@ -73,9 +73,9 @@ public final class ChatGPTPlanTaskClient {
                         throw new IllegalArgumentException("Unsupported Telegram task");
                 }
                 if (userInstruction != null && !userInstruction.trim().isEmpty()) {
-                    taskInstruction += "\\nAdditional user instruction: " + userInstruction.trim();
+                    taskInstruction += "\nAdditional user instruction: " + userInstruction.trim();
                 }
-                String input = taskInstruction + "\\n\\nSelected Telegram content (user-approved):\\n"
+                String input = taskInstruction + "\n\nSelected Telegram content (user-approved):\n"
                         + selectedMessages;
 
                 JSONObject request = new JSONObject();
