@@ -16,7 +16,7 @@ import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.messenger.ai.ChatGPTApiClient;
+import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;
 import org.telegram.messenger.ai.ChatGPTConversationStore;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -36,7 +36,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private EditText promptInput;
     private Button sendButton;
     private Button saveKeyButton;
-    private EditText apiKeyInput;
+    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -67,6 +67,51 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         billingNote.setTextSize(12);
         billingNote.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourceProvider));
         root.addView(billingNote, new LinearLayout.LayoutParams(-1, -2));
+
+        chatGptAccountStatus = new TextView(context);
+        chatGptAccountStatus.setTextSize(13);
+        chatGptAccountStatus.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+        root.addView(chatGptAccountStatus, new LinearLayout.LayoutParams(-1, -2));
+
+        Button signInButton = new Button(context);
+        signInButton.setText("ورود رسمی با حساب ChatGPT");
+        root.addView(signInButton, new LinearLayout.LayoutParams(-1, dp(44)));
+        signInButton.setOnClickListener(v -> {
+            signInButton.setEnabled(false);
+            signInClient.signIn(getParentActivity(), new ChatGPTSignInWithChatGPT.Callback() {
+                @Override
+                public void onSuccess(ChatGPTSignInWithChatGPT.Profile profile) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        signInButton.setEnabled(true);
+                        updateChatGptAccountStatus();
+                        String message = profile.planUsageGranted
+                                ? "حساب شناسایی شد و مجوز استفاده از پلن در توکن وجود دارد؛ اتصال درخواست‌های مخصوص تلگرام هنوز در حال تکمیل است."
+                                : "حساب شناسایی شد؛ مجوز استفاده از پلن در توکن اعطا نشده است.";
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                    });
+                }
+
+                @Override
+                public void onError(String message) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        signInButton.setEnabled(true);
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        });
+
+        Button disconnectButton = new Button(context);
+        disconnectButton.setText("قطع اتصال حساب ChatGPT");
+        root.addView(disconnectButton, new LinearLayout.LayoutParams(-1, dp(40)));
+        disconnectButton.setOnClickListener(v -> {
+            signInClient.disconnectActive();
+            updateChatGptAccountStatus();
+            Toast.makeText(getParentActivity(), "اطلاعات اتصال محلی پاک شد", Toast.LENGTH_SHORT).show();
+        });
+        updateChatGptAccountStatus();
 
         apiKeyInput = new EditText(context);
         apiKeyInput.setSingleLine(true);
@@ -130,6 +175,17 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         return fragmentView;
     }
 
+    private void updateChatGptAccountStatus() {
+        if (chatGptAccountStatus == null || signInClient == null) return;
+        ChatGPTSignInWithChatGPT.Profile profile = signInClient.getActiveProfile();
+        if (profile == null) {
+            chatGptAccountStatus.setText("حساب ChatGPT: متصل نیست");
+        } else {
+            chatGptAccountStatus.setText("حساب ChatGPT: " + (profile.email.isEmpty() ? "متصل" : profile.email)
+                    + "\\nمجوز استفاده از پلن: " + (profile.planUsageGranted ? "در توکن موجود است" : "اعطا نشده"));
+        }
+    }
+
     private void sendMessage() {
         if (client == null) return;
         String prompt = promptInput.getText().toString().trim();
@@ -179,6 +235,6 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        client = null;
+        client = null;\n        signInClient = null;
     }
 }
