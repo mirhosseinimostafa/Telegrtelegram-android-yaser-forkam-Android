@@ -3,7 +3,8 @@ package org.telegram.messenger.proxy;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import org.telegram.messenger.AndroidUtilities;\nimport org.telegram.messenger.DialogObject;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
