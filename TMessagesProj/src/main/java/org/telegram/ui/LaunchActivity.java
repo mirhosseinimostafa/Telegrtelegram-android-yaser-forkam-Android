@@ -42,6 +42,7 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Parcelable;
 import android.os.StatFs;
 import android.os.StrictMode;
@@ -7229,11 +7230,43 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
+    private void ensureAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return;
+        }
+        if (Environment.isExternalStorageManager()) {
+            SharedPreferences preferences = getSharedPreferences("yaser_storage_permissions", MODE_PRIVATE);
+            if (!preferences.getBoolean("shared_storage_initialized", false)) {
+                org.telegram.messenger.ImageLoader.getInstance().checkMediaPaths(() ->
+                        preferences.edit().putBoolean("shared_storage_initialized", true).apply());
+            }
+            return;
+        }
+
+        SharedPreferences preferences = getSharedPreferences("yaser_storage_permissions", MODE_PRIVATE);
+        if (preferences.getBoolean("all_files_access_requested", false)) {
+            return;
+        }
+        preferences.edit().putBoolean("all_files_access_requested", true).apply();
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Exception error) {
+                FileLog.e(error);
+            }
+        }
+    }
+
     View feedbackView;
 
     @Override
     protected void onResume() {
         super.onResume();
+        ensureAllFilesAccess();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         PipCoordinator.getInstance().onActivityResume(this);

@@ -183,6 +183,8 @@ public class FileLoader extends BaseController {
 
     public static final int MEDIA_DIR_IMAGE_PUBLIC = 100;
     public static final int MEDIA_DIR_VIDEO_PUBLIC = 101;
+    public static final int MEDIA_DIR_AUDIO_PUBLIC = 102;
+    public static final int MEDIA_DIR_DOCUMENT_PUBLIC = 103;
 
     public static final int IMAGE_TYPE_LOTTIE = 1;
     public static final int IMAGE_TYPE_ANIMATION = 2;
@@ -963,9 +965,15 @@ public class FileLoader extends BaseController {
                             storeDir = newDir;
                             saveCustomPath = true;
                         }
-                    } else if (!TextUtils.isEmpty(getDocumentFileName(document)) && canSaveAsFile(parentObject)) {
+                    } else if (type == MEDIA_DIR_AUDIO && canSaveToPublicStorage(parentObject)) {
+                        File newDir = getDirectory(MEDIA_DIR_AUDIO_PUBLIC);
+                        if (newDir != null) {
+                            storeDir = newDir;
+                            saveCustomPath = true;
+                        }
+                    } else if (!TextUtils.isEmpty(getDocumentFileName(document)) && canSaveAsFile(parentObject) && canSaveToPublicStorage(parentObject)) {
                         storeFileName = getDocumentFileName(document);
-                        File newDir = getDirectory(MEDIA_DIR_FILES);
+                        File newDir = getDirectory(MEDIA_DIR_DOCUMENT_PUBLIC);
                         if (newDir != null) {
                             storeDir = newDir;
                             saveCustomPath = true;

@@ -2511,18 +2511,19 @@ public class ImageLoader {
 
                 File publicMediaDir = null;
                 if (Build.VERSION.SDK_INT >= 30) {
-                    File newPath;
-                    try {
-                        if (ApplicationLoader.applicationContext.getExternalMediaDirs().length > 0) {
-                            publicMediaDir = getPublicStorageDir();
-                            publicMediaDir = new File(publicMediaDir, "Telegram");
-                            publicMediaDir.mkdirs();
-                        }
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    newPath = ApplicationLoader.applicationContext.getExternalFilesDir(null);
+                    File newPath = ApplicationLoader.applicationContext.getExternalFilesDir(null);
                     telegramPath = new File(newPath, "Telegram");
+                    if (!Environment.isExternalStorageManager()) {
+                        try {
+                            if (ApplicationLoader.applicationContext.getExternalMediaDirs().length > 0) {
+                                publicMediaDir = getPublicStorageDir();
+                                publicMediaDir = new File(publicMediaDir, "Telegram");
+                                publicMediaDir.mkdirs();
+                            }
+                        } catch (Exception e) {
+                            FileLog.e(e);
+                        }
+                    }
                 } else {
                     boolean isSdCard = !TextUtils.isEmpty(SharedConfig.storageCacheDir) && path.getAbsolutePath().startsWith(SharedConfig.storageCacheDir);
                     if (!isSdCard) {
@@ -2631,6 +2632,46 @@ public class ImageLoader {
                         FileLog.e(e);
                     }
                 }
+                if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+                    File sharedRoot = Environment.getExternalStorageDirectory();
+                    try {
+                        File imagePath = new File(sharedRoot, Environment.DIRECTORY_PICTURES + "/Telegram");
+                        imagePath.mkdirs();
+                        if (imagePath.isDirectory() && canMoveFiles(cachePath, imagePath, FileLoader.MEDIA_DIR_IMAGE)) {
+                            mediaDirs.put(FileLoader.MEDIA_DIR_IMAGE_PUBLIC, imagePath);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    try {
+                        File videoPath = new File(sharedRoot, Environment.DIRECTORY_MOVIES + "/Telegram");
+                        videoPath.mkdirs();
+                        if (videoPath.isDirectory() && canMoveFiles(cachePath, videoPath, FileLoader.MEDIA_DIR_VIDEO)) {
+                            mediaDirs.put(FileLoader.MEDIA_DIR_VIDEO_PUBLIC, videoPath);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    try {
+                        File audioPath = new File(sharedRoot, Environment.DIRECTORY_MUSIC + "/Telegram");
+                        audioPath.mkdirs();
+                        if (audioPath.isDirectory() && canMoveFiles(cachePath, audioPath, FileLoader.MEDIA_DIR_AUDIO)) {
+                            mediaDirs.put(FileLoader.MEDIA_DIR_AUDIO_PUBLIC, audioPath);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                    try {
+                        File documentPath = new File(sharedRoot, Environment.DIRECTORY_DOCUMENTS + "/Telegram");
+                        documentPath.mkdirs();
+                        if (documentPath.isDirectory() && canMoveFiles(cachePath, documentPath, FileLoader.MEDIA_DIR_DOCUMENT)) {
+                            mediaDirs.put(FileLoader.MEDIA_DIR_DOCUMENT_PUBLIC, documentPath);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+
                 if (publicMediaDir != null && publicMediaDir.isDirectory()) {
                     try {
                         File imagePath = new File(publicMediaDir, "Telegram Images");
