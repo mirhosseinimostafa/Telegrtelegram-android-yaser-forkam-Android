@@ -2,7 +2,7 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-import android.content.Context;
+import android.content.Context;\nimport android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
