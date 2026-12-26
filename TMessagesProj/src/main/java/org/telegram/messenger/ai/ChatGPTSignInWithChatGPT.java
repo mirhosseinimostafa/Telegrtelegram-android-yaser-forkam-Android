@@ -88,6 +88,9 @@ public final class ChatGPTSignInWithChatGPT {
     private void beginSignIn(Activity activity, Callback callback) {
         NanoHTTPD server = null;
         try {
+            String existingClientId = secureStore.getCredential("siwc_active");
+            JSONObject existingRecord = existingClientId == null ? null : getRecord(existingClientId);
+            String expectedSubject = existingRecord == null ? "" : existingRecord.optString("subject", "");
             String state = randomToken(32);
             String nonce = randomToken(32);
             String verifier = randomToken(48);
@@ -117,17 +120,19 @@ public final class ChatGPTSignInWithChatGPT {
                                 "<html><meta charset='utf-8'><body>ورود لغو شد. می‌توانید به برنامه برگردید.</body></html>");
                     }
                     String code = params.get("code");
-                    String clientId = params.get("client_id");
+                    String callbackClientId = params.get("client_id");
+                    String clientId = existingClientId == null ? callbackClientId : existingClientId;
                     if (code == null || code.isEmpty() || clientId == null
                             || !clientId.matches("[A-Za-z0-9._-]{1,160}")
-                            || "dynamic_agent_client".equals(clientId)) {
+                            || "dynamic_agent_client".equals(clientId)
+                            || callbackClientId != null && !clientId.equals(callbackClientId)) {
                         return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain",
                                 "Incomplete registration callback. Return to the app and retry.");
                     }
                     String callbackRedirectUri = "http://127.0.0.1:" + getListeningPort() + "/auth/callback";
                     EXECUTOR.execute(() -> {
                         stopQuietly(this);
-                        exchangeAndStore(code, clientId, verifier, nonce,
+                        exchangeAndStore(code, clientId, verifier, nonce, expectedSubject,
                                 callbackRedirectUri, callback);
                     });
                     return newFixedLengthResponse(Response.Status.OK, "text/html",
@@ -140,10 +145,18 @@ public final class ChatGPTSignInWithChatGPT {
             String appName = appContext.getApplicationInfo().loadLabel(
                     appContext.getPackageManager()).toString();
 
+            String authClientId = existingClientId == null ? "dynamic_agent_client" : existingClientId;
             Uri.Builder uri = Uri.parse(AUTHORIZE_URL).buildUpon()
-                    .appendQueryParameter("client_id", "dynamic_agent_client")
-                    .appendQueryParameter("agent_name_hint", appName)
-                    .appendQueryParameter("ext_agent_host_id", secureStore.getOrCreateHostId())
+                    .appendQueryParameter("client_id", authClientId);
+            if (existingRecord == null) {
+                uri.appendQueryParameter("agent_name_hint", appName);
+            } else {
+                String idTokenHint = existingRecord.optString("id_token", "");
+                String loginHint = existingRecord.optString("email", "");
+                if (!idTokenHint.isEmpty()) uri.appendQueryParameter("id_token_hint", idTokenHint);
+                if (!loginHint.isEmpty()) uri.appendQueryParameter("login_hint", loginHint);
+            }
+            uri.appendQueryParameter("ext_agent_host_id", secureStore.getOrCreateHostId())
                     .appendQueryParameter("response_type", "code")
                     .appendQueryParameter("redirect_uri", redirectUri)
                     .appendQueryParameter("scope", SCOPES)
@@ -169,7 +182,7 @@ public final class ChatGPTSignInWithChatGPT {
     }
 
     private void exchangeAndStore(String code, String clientId, String verifier,
-                                  String nonce, String redirectUri, Callback callback) {
+                                  String nonce, String expectedSubject, String redirectUri, Callback callback) {
         HttpURLConnection connection = null;
         try {
             String form = form("grant_type", "authorization_code")
@@ -204,6 +217,9 @@ public final class ChatGPTSignInWithChatGPT {
             JSONObject claims = verifyIdToken(idToken, clientId, nonce);
             String subject = claims.optString("sub", "");
             if (subject.isEmpty()) throw new IllegalStateException("شناسه حساب در توکن معتبر نیست");
+            if (expectedSubject != null && !expectedSubject.isEmpty() && !expectedSubject.equals(subject)) {
+                throw new IllegalStateException("حساب بازگشتی با حساب انتخاب‌شده مطابقت ندارد");
+            }
 
             String scope = tokens.optString("scope", "");
             Set<String> granted = new HashSet<>(Arrays.asList(scope.trim().split("\\s+")));
