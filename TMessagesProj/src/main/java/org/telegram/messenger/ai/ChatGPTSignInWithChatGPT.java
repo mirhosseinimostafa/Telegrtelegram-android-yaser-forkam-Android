@@ -234,6 +234,53 @@ public final class ChatGPTSignInWithChatGPT {
         }
     }
 
+    /** Refreshes rotating credentials before expiry and returns a usable access token. Call on a worker thread. */
+    public String getValidAccessToken(String clientId) throws Exception {
+        JSONObject record = getRecord(clientId);
+        long expiresAt = record.optLong("expires_at", 0L);
+        String accessToken = record.optString("access_token", "");
+        if (!accessToken.isEmpty() && expiresAt > System.currentTimeMillis() + 60_000L) {
+            return accessToken;
+        }
+        String refreshToken = record.optString("refresh_token", "");
+        if (refreshToken.isEmpty()) throw new IllegalStateException("توکن تازه‌سازی در دسترس نیست؛ دوباره وارد ChatGPT شو");
+        String body = form("grant_type", "refresh_token")
+                + "&" + form("client_id", clientId)
+                + "&" + form("refresh_token", refreshToken)
+                + "&" + form("resource", RESOURCE);
+        HttpURLConnection connection = (HttpURLConnection) new URL(TOKEN_URL).openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(30000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            connection.setFixedLengthStreamingMode(bytes.length);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(bytes);
+            }
+            int status = connection.getResponseCode();
+            JSONObject refreshed = new JSONObject(readAll(status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream()));
+            if (status < 200 || status >= 300) {
+                throw new IllegalStateException("تمدید نشست ChatGPT ناموفق بود؛ دوباره وارد شو");
+            }
+            String newAccessToken = refreshed.optString("access_token", "");
+            if (newAccessToken.isEmpty()) throw new IllegalStateException("توکن تازه دریافت نشد");
+            record.put("access_token", newAccessToken);
+            String rotatedRefresh = refreshed.optString("refresh_token", "");
+            if (!rotatedRefresh.isEmpty()) record.put("refresh_token", rotatedRefresh);
+            record.put("expires_at", System.currentTimeMillis()
+                    + refreshed.optLong("expires_in", 3600L) * 1000L);
+            if (refreshed.has("scope")) record.put("scope", refreshed.optString("scope", ""));
+            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
+            return newAccessToken;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     /** Returns true only when a locally stored, scope-authorized plan token exists. */
     public boolean hasPlanUsageAuthorization(String clientId) {
         try {
