@@ -394,6 +394,11 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                 if (key != null && key.dialogId != 0) selected.add(key.dialogId);
             }
             if (selected.isEmpty()) return true;
+            if (selected.size() > 10) {
+                Toast.makeText(getParentActivity(), "حداکثر ۱۰ گفت‌وگو برای دستیار انتخاب کن", Toast.LENGTH_LONG).show();
+                fragment.finishFragment();
+                return true;
+            }
             new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                     .setTitle("اجازه دسترسی به چت‌ها")
                     .setMessage("دستیار فقط ۱۵ پیام اخیر از هر گفت‌وگوی انتخاب‌شده را می‌خواند. پیام‌های محرمانه و محتوای محافظت‌شده نادیده گرفته می‌شوند. متن قبل از ارسال به هوش مصنوعی در کادر پیام نمایش داده می‌شود و بدون فشردن دکمه ارسال، آپلود نمی‌شود.")
