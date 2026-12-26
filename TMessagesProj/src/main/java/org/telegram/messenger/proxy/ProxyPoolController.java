@@ -7,7 +7,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserConfig;\nimport org.telegram.messenger.ai.ChatGPTAssistantPermissions;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.utils.proxy.ProxySettings;
 
@@ -29,13 +29,13 @@ public final class ProxyPoolController {
     }
 
     private static volatile ProxyPoolController instance;
-    private final ProxyPoolRepository repository;
+    private final ProxyPoolRepository repository;\n    private final ChatGPTAssistantPermissions permissions;
     private final Set<ProxySettings> checksInFlight = new HashSet<>();
     private final Context appContext;
 
     private ProxyPoolController(Context context) {
         appContext = context.getApplicationContext();
-        repository = new ProxyPoolRepository(appContext);
+        repository = new ProxyPoolRepository(appContext);\n        permissions = new ChatGPTAssistantPermissions(appContext);
     }
 
     public static ProxyPoolController getInstance(Context context) {
