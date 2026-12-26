@@ -2,7 +2,7 @@ package org.telegram.messenger.proxy;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.SystemClock;
+import android.os.SystemClock;\n\nimport java.io.ByteArrayOutputStream;\nimport java.io.InputStream;\nimport java.net.HttpURLConnection;\nimport java.net.URI;\nimport java.net.URL;\nimport java.nio.charset.StandardCharsets;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
@@ -23,7 +23,7 @@ import java.util.Set;
 /** Connects authorized discovery, encrypted storage, native checks and activation. */
 public final class ProxyPoolController {
     private static final long RESERVE_RECHECK_INTERVAL_MS = 2 * 60 * 1000L;
-    private static final int MAX_CHECKS_PER_BATCH = 10;
+    private static final int MAX_CHECKS_PER_BATCH = 10;\n    private static final String SOURCE_SET_KEY = "https_sources_v1";\n    private static final int MAX_SOURCE_COUNT = 20;\n    private static final int MAX_SOURCE_BYTES = 1024 * 1024;
 
     public interface CheckListener {
         void onCheckFinished(int checked, int healthy, int removed);
@@ -34,14 +34,14 @@ public final class ProxyPoolController {
     private final ChatGPTAssistantPermissions permissions;
     private final ProxyPoolHunter hunter;
     private final Set<ProxySettings> checksInFlight = new HashSet<>();
-    private final SharedPreferences modePreferences;
+    private final SharedPreferences modePreferences;\n    private final SharedPreferences sourcePreferences;\n    private final ExecutorService sourceExecutor = Executors.newSingleThreadExecutor();
 
     private ProxyPoolController(Context context) {
         Context appContext = context.getApplicationContext();
         repository = new ProxyPoolRepository(appContext);
         permissions = new ChatGPTAssistantPermissions(appContext);
         hunter = new ProxyPoolHunter(appContext, this);
-        modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);
+        modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);\n        sourcePreferences = appContext.getSharedPreferences("yaser_proxy_sources", Context.MODE_PRIVATE);
     }
 
     public static ProxyPoolController getInstance(Context context) {
@@ -64,6 +64,99 @@ public final class ProxyPoolController {
             if (repository.addCandidate(candidate.settings, "user input")) added++;
         }
         return added;
+    }
+
+    public interface SourceRefreshListener {
+        void onFinished(int sourcesChecked, int candidatesAdded, int failedSources);
+    }
+
+    public synchronized boolean addPublicSource(String sourceUrl) {
+        if (sourceUrl == null || sourceUrl.trim().length() > 2048) return false;
+        try {
+            URI uri = new URI(sourceUrl.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                    || uri.getUserInfo() != null) return false;
+            Set<String> sources = new HashSet<>(sourcePreferences.getStringSet(SOURCE_SET_KEY,
+                    Collections.emptySet()));
+            if (sources.contains(uri.toASCIIString())) return false;
+            if (sources.size() >= MAX_SOURCE_COUNT) return false;
+            sources.add(uri.toASCIIString());
+            sourcePreferences.edit().putStringSet(SOURCE_SET_KEY, sources).apply();
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public synchronized List<String> getPublicSources() {
+        ArrayList<String> result = new ArrayList<>(sourcePreferences.getStringSet(
+                SOURCE_SET_KEY, Collections.emptySet()));
+        Collections.sort(result);
+        return Collections.unmodifiableList(result);
+    }
+
+    public synchronized void clearPublicSources() {
+        sourcePreferences.edit().remove(SOURCE_SET_KEY).apply();
+    }
+
+    /** Fetches only configured HTTPS text sources; content is parsed, never executed. */
+    public void refreshPublicSources(SourceRefreshListener listener) {
+        sourceExecutor.execute(() -> {
+            int checked = 0;
+            int added = 0;
+            int failed = 0;
+            for (String source : getPublicSources()) {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(source).openConnection();
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(15000);
+                    connection.setRequestProperty("Accept", "text/plain, text/html, application/json");
+                    int status = connection.getResponseCode();
+                    if (status < 200 || status >= 300
+                            || !"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
+                        failed++;
+                        continue;
+                    }
+                    String contentType = connection.getContentType();
+                    if (contentType != null && !(contentType.startsWith("text/")
+                            || contentType.contains("json") || contentType.contains("octet-stream"))) {
+                        failed++;
+                        continue;
+                    }
+                    String text = readSourceText(connection.getInputStream());
+                    for (TelegramProxyExtractor.Candidate candidate : TelegramProxyExtractor.extract(text)) {
+                        if (repository.addCandidate(candidate.settings, source)) added++;
+                    }
+                    checked++;
+                } catch (Exception ignored) {
+                    failed++;
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }
+            final int finalChecked = checked;
+            final int finalAdded = added;
+            final int finalFailed = failed;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (listener != null) listener.onFinished(finalChecked, finalAdded, finalFailed);
+            });
+        });
+    }
+
+    private static String readSourceText(InputStream input) throws Exception {
+        try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = stream.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_SOURCE_BYTES) throw new IllegalStateException("Source exceeds 1 MiB");
+                output.write(buffer, 0, count);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        }
     }
 
     /** Only text from a chat in the dedicated proxy-hunter allowlist is accepted. */
