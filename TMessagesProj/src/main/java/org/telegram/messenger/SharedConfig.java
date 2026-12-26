@@ -29,7 +29,8 @@ import androidx.annotation.RequiresApi;
 import androidx.core.content.pm.ShortcutManagerCompat;
 
 import org.json.JSONObject;
-import org.telegram.utils.proxy.ProxySettings;\nimport org.telegram.messenger.proxy.ProxyPoolRepository;
+import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.messenger.proxy.ProxyPoolRepository;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
