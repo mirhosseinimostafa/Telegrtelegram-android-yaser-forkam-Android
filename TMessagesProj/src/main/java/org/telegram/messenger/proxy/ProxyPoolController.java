@@ -159,7 +159,10 @@ public final class ProxyPoolController {
                         failed++;
                         continue;
                     }
-                    String text = readSourceText(connection.getInputStream());
+                    String text = readSourceText(connection.getInputStream())
+                            .replace("&amp;", "&")
+                            .replace("&#38;", "&")
+                            .replace("&quot;", "\\\"");
                     for (TelegramProxyExtractor.Candidate candidate : TelegramProxyExtractor.extract(text)) {
                         if (repository.addCandidate(candidate.settings, source)) added++;
                     }
