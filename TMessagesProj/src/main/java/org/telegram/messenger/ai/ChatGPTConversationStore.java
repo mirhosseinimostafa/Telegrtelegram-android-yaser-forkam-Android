@@ -65,6 +65,12 @@ public final class ChatGPTConversationStore extends SQLiteOpenHelper {
     }
 
     @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        db.setForeignKeyConstraintsEnabled(true);
+    }
+
+    @Override
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE " + TABLE_CONVERSATIONS + " (" +
                 "id TEXT PRIMARY KEY NOT NULL, " +
