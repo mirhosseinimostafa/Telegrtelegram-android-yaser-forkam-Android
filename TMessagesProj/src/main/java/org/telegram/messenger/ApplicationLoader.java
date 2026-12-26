@@ -356,6 +356,7 @@ public class ApplicationLoader extends Application {
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
                     SimBindController.onAppForeground();
+                    ProxyPoolRuntime.onForeground(ApplicationLoader.applicationContext);
                 }
             }
 
@@ -364,6 +365,7 @@ public class ApplicationLoader extends Application {
                 final boolean wasInBackground = isBackground();
                 super.onActivityStopped(activity);
                 if (!wasInBackground && isBackground()) {
+                    ProxyPoolRuntime.onBackground();
                     SimBindController.onAppBackground();
                 }
             }
