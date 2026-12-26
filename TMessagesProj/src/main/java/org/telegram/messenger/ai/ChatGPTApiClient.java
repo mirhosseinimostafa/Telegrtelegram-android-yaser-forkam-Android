@@ -73,6 +73,14 @@ public final class ChatGPTApiClient {
         return history.getMessages(conversationId, limit);
     }
 
+    public List<ChatGPTConversationStore.Conversation> listConversations(int limit) {
+        return history.listConversations(limit);
+    }
+
+    public void saveAssistantMessage(String conversationId, String content) {
+        history.appendMessage(conversationId, ChatGPTConversationStore.ROLE_ASSISTANT, content);
+    }
+
     public void send(String conversationId, String prompt, Callback callback) {
         if (conversationId == null || prompt == null || prompt.trim().isEmpty()) {
             if (callback != null) callback.onError("پیام خالی است");
