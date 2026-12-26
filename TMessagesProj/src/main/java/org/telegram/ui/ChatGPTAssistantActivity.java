@@ -2,7 +2,8 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-import android.content.Context;\nimport android.os.Bundle;
+import android.content.Context;
+import android.os.Bundle;
 import android.graphics.Typeface;
 import android.text.InputType;
 import android.view.Gravity;
@@ -16,13 +17,20 @@ import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;\nimport org.telegram.messenger.ai.ChatGPTAssistantPermissions;\nimport org.telegram.messenger.ai.TelegramAssistantContextReader;\nimport org.telegram.messenger.ai.ChatGPTPlanTaskClient;\nimport org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.ai.ChatGPTApiClient;
+import org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;
+import org.telegram.messenger.ai.ChatGPTAssistantPermissions;
+import org.telegram.messenger.ai.TelegramAssistantContextReader;
+import org.telegram.messenger.ai.ChatGPTPlanTaskClient;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.ai.ChatGPTConversationStore;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;\nimport org.telegram.ui.DialogsActivity;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.DialogsActivity;
 
-import java.util.List;\nimport java.util.HashSet;
+import java.util.List;
+import java.util.HashSet;
 
 /**
  * Local ChatGPT-style assistant UI. General chat uses the user's own API key
