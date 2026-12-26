@@ -29,11 +29,11 @@ public final class ProxyPoolController {
     private static volatile ProxyPoolController instance;
     private final ProxyPoolRepository repository;
     private final ChatGPTAssistantPermissions permissions;\n    private final ProxyPoolHunter hunter;
-    private final Set<ProxySettings> checksInFlight = new HashSet<>();
+    private final Set<ProxySettings> checksInFlight = new HashSet<>();\n    private final android.content.SharedPreferences modePreferences;
 
     private ProxyPoolController(Context context) {
         Context appContext = context.getApplicationContext();
-        repository = new ProxyPoolRepository(appContext);
+        repository = new ProxyPoolRepository(appContext);\n        modePreferences = appContext.getSharedPreferences("yaser_proxy_pool_mode", Context.MODE_PRIVATE);
         permissions = new ChatGPTAssistantPermissions(appContext);\n        hunter = new ProxyPoolHunter(appContext, this);
     }
 
@@ -82,7 +82,7 @@ public final class ProxyPoolController {
         List<ProxyPoolRepository.Entry> entries = repository.getEntries();
         java.util.ArrayList<ProxyPoolRepository.Entry> toCheck = new java.util.ArrayList<>();
         for (ProxyPoolRepository.Entry entry : entries) {
-            if (!entry.available && beginCheck(entry.settings)) toCheck.add(entry);
+            if (!entry.available && (excluded == null || !excluded.equals(entry.settings)) && beginCheck(entry.settings)) toCheck.add(entry);
         }
         int pending = toCheck.size();
         if (pending == 0) {
@@ -121,7 +121,7 @@ public final class ProxyPoolController {
         best.settings.toSharedPreferences(editor);
         if (!editor.commit()) return false;
 
-        SharedConfig.currentProxy = new SharedConfig.ProxyInfo(best.settings);
+        modePreferences.edit().putBoolean("auto_enabled", true).apply();\n        SharedConfig.currentProxy = new SharedConfig.ProxyInfo(best.settings);
         SharedConfig.currentProxy.available = true;
         SharedConfig.currentProxy.ping = best.pingMs;
         SharedConfig.currentProxy.availableCheckTime = SystemClock.elapsedRealtime();
@@ -145,6 +145,14 @@ public final class ProxyPoolController {
 
     public java.util.Set<Long> getSelectedChats() {
         return permissions.getSelectedDialogIds();
+    }
+
+    public boolean isAutoEnabled() {
+        return modePreferences.getBoolean("auto_enabled", false);
+    }
+
+    public void setAutoEnabled(boolean enabled) {
+        modePreferences.edit().putBoolean("auto_enabled", enabled).apply();
     }
 
     public void clearAutomaticPool() {
