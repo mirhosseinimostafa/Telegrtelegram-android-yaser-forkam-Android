@@ -42,7 +42,7 @@ public final class ProxyPoolHunter {
             if (listener != null) listener.onFinished(0, 0, 0);
             return;
         }
-        Set<Long> selected = permissions.getSelectedDialogIds();
+        Set<Long> selected = permissions.getProxyHunterDialogIds();
         if (selected.isEmpty()) {
             if (listener != null) listener.onFinished(0, 0, 0);
             return;
