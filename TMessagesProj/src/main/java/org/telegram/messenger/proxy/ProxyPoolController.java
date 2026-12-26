@@ -184,10 +184,18 @@ public final class ProxyPoolController {
 
     private static HttpURLConnection openSourceConnection(String source) throws Exception {
         Proxy javaProxy = Proxy.NO_PROXY;
-        SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
-        if (SharedConfig.isProxyEnabled() && active != null && active.settings != null
-                && active.settings.getType() == ProxySettings.Type.SOCKS5
-                && active.settings.getUser().isEmpty() && active.settings.getPassword().isEmpty()) {
+        if (SharedConfig.isProxyEnabled()) {
+            SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
+            if (active == null || active.settings == null) {
+                throw new IllegalStateException("Proxy is enabled but no active proxy is available; source refresh paused to avoid a direct connection.");
+            }
+            // Java URLConnection can safely reuse only an unauthenticated SOCKS5 proxy here.
+            // Never silently bypass an authenticated SOCKS5 or MTProto proxy with a direct request.
+            if (active.settings.getType() != ProxySettings.Type.SOCKS5
+                    || !active.settings.getUser().isEmpty()
+                    || !active.settings.getPassword().isEmpty()) {
+                throw new IllegalStateException("Source refresh paused: the active proxy type requires a transport that preserves the configured proxy route.");
+            }
             javaProxy = new Proxy(Proxy.Type.SOCKS,
                     new InetSocketAddress(active.settings.getAddress(), active.settings.getPort()));
         }
@@ -201,7 +209,7 @@ public final class ProxyPoolController {
             int count;
             while ((count = stream.read(buffer)) != -1) {
                 total += count;
-                if (total > MAX_SOURCE_BYTES) throw new IllegalStateException("Source exceeds 1 MiB");
+                if (total > MAX_SOURCE_BYTES) throw new IllegalStateException("Source exceeds 512 KiB");
                 output.write(buffer, 0, count);
             }
             return new String(output.toByteArray(), StandardCharsets.UTF_8);
