@@ -342,7 +342,9 @@ public class ApplicationLoader extends Application {
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
 
         try {
-            ConnectionsManager.native_setJava(false);\n            // Install the last verified automatic proxy before any push/account network work.\n            ProxyPoolRuntime.preflightBeforeNetwork(ApplicationLoader.applicationContext);
+            ConnectionsManager.native_setJava(false);
+            // Install the last verified automatic proxy before any push/account network work.
+            ProxyPoolRuntime.preflightBeforeNetwork(ApplicationLoader.applicationContext);
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
