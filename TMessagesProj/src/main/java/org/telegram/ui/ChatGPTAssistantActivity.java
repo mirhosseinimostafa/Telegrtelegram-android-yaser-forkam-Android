@@ -16,7 +16,7 @@ import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;\nimport org.telegram.messenger.ai.ChatGPTAssistantPermissions;\nimport org.telegram.messenger.ai.TelegramAssistantContextReader;\nimport org.telegram.messenger.MessagesStorage;
+import org.telegram.messenger.ai.ChatGPTApiClient;\nimport org.telegram.messenger.ai.ChatGPTSignInWithChatGPT;\nimport org.telegram.messenger.ai.ChatGPTAssistantPermissions;\nimport org.telegram.messenger.ai.TelegramAssistantContextReader;\nimport org.telegram.messenger.ai.ChatGPTPlanTaskClient;\nimport org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.ai.ChatGPTConversationStore;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -36,7 +36,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private EditText promptInput;
     private Button sendButton;
     private Button saveKeyButton;
-    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;\n    private ChatGPTAssistantPermissions assistantPermissions;\n    private TelegramAssistantContextReader contextReader;\n    private TextView telegramContextStatus;
+    private EditText apiKeyInput;\n    private ChatGPTSignInWithChatGPT signInClient;\n    private TextView chatGptAccountStatus;\n    private ChatGPTAssistantPermissions assistantPermissions;\n    private TelegramAssistantContextReader contextReader;\n    private TextView telegramContextStatus;\n    private ChatGPTPlanTaskClient planTaskClient;\n    private String lastTelegramContext = "";
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -164,7 +164,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                             Toast.makeText(getParentActivity(), "پیام متنی قابل افزودنی پیدا نشد", Toast.LENGTH_LONG).show();
                             return;
                         }
-                        String current = promptInput.getText().toString().trim();
+                        lastTelegramContext = contextText;\n                        String current = promptInput.getText().toString().trim();
                         String combined = current.isEmpty() ? contextText
                                 : current + "\\n\\n--- متن چت‌های انتخاب‌شده (برای بازبینی) ---\\n" + contextText;
                         promptInput.setText(combined);
@@ -182,6 +182,46 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                     });
                 }
             });
+        });
+
+        Button summarizeWithPlan = new Button(context);
+        summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
+        root.addView(summarizeWithPlan, new LinearLayout.LayoutParams(-1, dp(44)));
+        summarizeWithPlan.setOnClickListener(v -> {
+            ChatGPTSignInWithChatGPT.Profile profile = signInClient.getActiveProfile();
+            if (profile == null || !profile.planUsageGranted) {
+                Toast.makeText(getParentActivity(), "حساب متصل با مجوز استفاده از پلن در دسترس نیست", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (lastTelegramContext.isEmpty()) {
+                Toast.makeText(getParentActivity(), "ابتدا پیام‌های چت‌های مجاز را بارگذاری کن", Toast.LENGTH_LONG).show();
+                return;
+            }
+            summarizeWithPlan.setEnabled(false);
+            summarizeWithPlan.setText("در حال خلاصه‌سازی...");
+            planTaskClient.runTelegramTask(profile.clientId,
+                    ChatGPTPlanTaskClient.Task.SUMMARIZE_SELECTED_MESSAGES,
+                    lastTelegramContext, "", new ChatGPTPlanTaskClient.Callback() {
+                        @Override
+                        public void onSuccess(String result) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (fragmentView == null) return;
+                                summarizeWithPlan.setEnabled(true);
+                                summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
+                                addMessage("خلاصه ChatGPT", result, false);
+                            });
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (fragmentView == null) return;
+                                summarizeWithPlan.setEnabled(true);
+                                summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
+                                Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
         });
 
         Button revokeAssistantChats = new Button(context);
@@ -328,6 +368,6 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        client = null;\n        signInClient = null;\n        assistantPermissions = null;\n        contextReader = null;
+        client = null;\n        signInClient = null;\n        assistantPermissions = null;\n        contextReader = null;\n        planTaskClient = null;\n        lastTelegramContext = "";
     }
 }
