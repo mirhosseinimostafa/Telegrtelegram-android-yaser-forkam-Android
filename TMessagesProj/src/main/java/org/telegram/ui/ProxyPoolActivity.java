@@ -5,7 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
+import android.widget.Button;\nimport android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -56,6 +56,23 @@ public class ProxyPoolActivity extends BaseFragment {
         status.setPadding(0, dp(18), 0, dp(18));
         status.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
         root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText proxyInput = new EditText(context);
+        proxyInput.setSingleLine(false);
+        proxyInput.setMinLines(2);
+        proxyInput.setMaxLines(4);
+        proxyInput.setHint("لینک t.me/proxy یا t.me/socks یا host:port را وارد کن");
+        root.addView(proxyInput, new LinearLayout.LayoutParams(-1, dp(76)));
+
+        Button addProxy = new Button(context);
+        addProxy.setText("افزودن پروکسی به مخزن خودکار");
+        root.addView(addProxy, new LinearLayout.LayoutParams(-1, dp(46)));
+        addProxy.setOnClickListener(v -> {
+            int added = controller.addCandidatesFromUserInput(proxyInput.getText().toString());
+            updateStatus();
+            Toast.makeText(getParentActivity(), added > 0 ? added + " پروکسی به مخزن اضافه شد" : "پروکسی معتبر جدیدی پیدا نشد", Toast.LENGTH_LONG).show();
+            if (added > 0) proxyInput.setText("");
+        });
 
         Button check = new Button(context);
         check.setText("آزمایش پروکسی‌های ذخیره‌شده");
