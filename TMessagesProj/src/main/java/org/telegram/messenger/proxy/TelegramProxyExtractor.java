@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class TelegramProxyExtractor {
     private static final Pattern TELEGRAM_LINK = Pattern.compile(
-            "(?i)(?:https?://(?:t\\.me|telegram\\.me|telegram\\.dog)/(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+|tg://(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+|tg:(?:proxy|socks|webproxy)\\?[^\\s<>\\\"']+)");
+            "(?i)(?:https?://(?:t\\.me|telegram\\.me|telegram\\.dog)/(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg://(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+|tg:(?:proxy|socks|webproxy)\\?[^\\s<>\\\"'|]+)");
     private static final String HOST_PATTERN = "((?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\\[[0-9a-f:]+\\]))";
     private static final Pattern HOST_PORT_AUTH = Pattern.compile(
             "(?i)(?<![A-Za-z0-9_./-])" + HOST_PATTERN + ":(\\d{1,5}):([^:\\s]+):([^:\\s]+)(?!\\S)");
