@@ -42,3 +42,17 @@ Build an in-app assistant for this Telegram-derived Android client. The assistan
 - OpenAI cookbook: https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt
 - SIWC open-source registration: https://developers.openai.com/siwc/token-sharing-open-source/sign-in
 - SIWC terms: https://openai.com/policies/sign-in-with-chatgpt-terms/
+
+
+## Version 7 implementation status
+
+### Implemented on the development branch
+- `ChatGPTSecureStore`: per-installation host ID and AES/GCM credentials encrypted with Android Keystore.
+- `ChatGPTAssistantPermissions`: default-deny capability grants and selected-dialog allowlist.
+- `ChatGPTConversationStore`: separate local SQLite history, bounded reads, per-conversation deletion, and explicit full-history deletion. This is not ChatGPT account history.
+- `TelegramProxyExtractor`: parses Telegram proxy deep links and plain host:port candidates from text. It does not fetch attachments, connect to hosts, or activate proxies.
+- `ProxyPoolRepository`: persistent automatic candidate pool, separate from the manual proxy list, capacity-limited, with measured availability and two-failure quarantine/removal policy.
+
+### Not yet integrated or verified
+- These classes are foundations; UI entry points, OAuth registration/callback/token validation/refresh/revocation, model transport and streaming, permission-enforced tool routing, message/source scanning, native proxy health-check scheduling, startup preflight, and end-to-end tests remain to be implemented.
+- No APK has been built from this branch. No compile or device test has been claimed.
