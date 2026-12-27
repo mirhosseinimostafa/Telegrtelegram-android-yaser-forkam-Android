@@ -177,7 +177,8 @@ public class ProxyPoolActivity extends BaseFragment {
         root.addView(stopAuto, new LinearLayout.LayoutParams(-1, dp(46)));
         stopAuto.setOnClickListener(v -> {
             controller.setAutoEnabled(false);
-            org.telegram.messenger.proxy.ProxyPoolRuntime.onBackground();
+            // Keep the foreground runtime alive when the separately authorized
+            // proxy hunter is enabled; only automatic rotation is disabled.
             updateStatus();
             Toast.makeText(getParentActivity(), "مدیریت خودکار متوقف شد؛ فهرست پروکسی‌های دستی تغییری نکرد", Toast.LENGTH_LONG).show();
         });
