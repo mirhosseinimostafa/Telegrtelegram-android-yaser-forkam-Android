@@ -13,24 +13,37 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * User-owned OpenAI API-key transport for general-purpose assistant chat.
- * API billing is separate from a ChatGPT subscription. Only narrow,
- * allowlisted in-app tools are exposed; arbitrary device execution is absent.
- */
+/** User-owned API-key transport for general-purpose assistant chat. */
 public final class ChatGPTApiClient {
     public interface Callback {
         void onSuccess(String answer);
+        void onError(String message);
+        default void onProgress(String partialAnswer) {}
+    }
+
+    public static final class Model {
+        public final String id;
+        public Model(String id) { this.id = id; }
+        @Override public String toString() { return id; }
+    }
+
+    public interface ModelsCallback {
+        void onSuccess(List<Model> models);
         void onError(String message);
     }
 
     private static final String API_PROFILE = "openai_api";
     private static final String API_URL = "https://api.openai.com/v1/chat/completions";
+    private static final String MODELS_URL = "https://api.openai.com/v1/models";
     private static final String DEFAULT_MODEL = "gpt-4.1-mini";
     private static final int MAX_TOOL_ROUNDS = 3;
 
@@ -69,6 +82,19 @@ public final class ChatGPTApiClient {
         secureStore.removeCredential(API_PROFILE);
     }
 
+    public void fetchAvailableModels(ModelsCallback callback) {
+        executor.execute(() -> {
+            try {
+                String apiKey = readApiKey();
+                List<Model> models = fetchModels(apiKey);
+                if (callback != null) callback.onSuccess(models);
+            } catch (Exception e) {
+                if (callback != null) callback.onError(e.getMessage() == null
+                        ? "دریافت مدل‌های API ناموفق بود" : e.getMessage());
+            }
+        });
+    }
+
     public String createConversation() {
         return history.createConversation("گفتگوی دستیار");
     }
@@ -86,6 +112,10 @@ public final class ChatGPTApiClient {
     }
 
     public void send(String conversationId, String prompt, Callback callback) {
+        send(conversationId, prompt, null, callback);
+    }
+
+    public void send(String conversationId, String prompt, String selectedModel, Callback callback) {
         if (conversationId == null || prompt == null || prompt.trim().isEmpty()) {
             if (callback != null) callback.onError("پیام خالی است");
             return;
@@ -100,10 +130,9 @@ public final class ChatGPTApiClient {
 
         executor.execute(() -> {
             try {
-                String raw = secureStore.getCredential(API_PROFILE);
-                if (raw == null) throw new IllegalStateException("ابتدا کلید API شخصی را وارد کن");
-                String apiKey = new JSONObject(raw).optString("key", "");
-                if (apiKey.isEmpty()) throw new IllegalStateException("کلید API ذخیره نشده است");
+                String apiKey = readApiKey();
+                String model = selectedModel == null || selectedModel.trim().isEmpty()
+                        ? DEFAULT_MODEL : selectedModel.trim();
 
                 JSONArray messages = new JSONArray();
                 JSONObject system = new JSONObject();
@@ -121,13 +150,13 @@ public final class ChatGPTApiClient {
                 String answer = null;
                 for (int round = 0; round <= MAX_TOOL_ROUNDS; round++) {
                     JSONObject request = new JSONObject();
-                    request.put("model", DEFAULT_MODEL);
-                    request.put("stream", false);
+                    request.put("model", model);
+                    request.put("stream", true);
                     request.put("messages", messages);
                     request.put("tools", buildTools());
                     request.put("tool_choice", "auto");
 
-                    JSONObject response = postChatCompletion(apiKey, request);
+                    JSONObject response = postStreamingChatCompletion(apiKey, request, callback);
                     JSONArray choices = response.optJSONArray("choices");
                     if (choices == null || choices.length() == 0) {
                         throw new IllegalStateException("پاسخ خالی از سرویس دریافت شد");
@@ -181,6 +210,48 @@ public final class ChatGPTApiClient {
         });
     }
 
+    private String readApiKey() throws Exception {
+        String raw = secureStore.getCredential(API_PROFILE);
+        if (raw == null) throw new IllegalStateException("ابتدا کلید API شخصی را وارد کن");
+        String apiKey = new JSONObject(raw).optString("key", "");
+        if (apiKey.isEmpty()) throw new IllegalStateException("کلید API ذخیره نشده است");
+        return apiKey;
+    }
+
+    private static List<Model> fetchModels(String apiKey) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(MODELS_URL).openConnection();
+        try {
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(30000);
+            connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+            int status = connection.getResponseCode();
+            JSONObject response = new JSONObject(readAll(status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream()));
+            if (status < 200 || status >= 300) {
+                JSONObject error = response.optJSONObject("error");
+                throw new IllegalStateException(error == null ? "دریافت مدل‌های API ناموفق بود"
+                        : error.optString("message", "دریافت مدل‌ها ناموفق بود"));
+            }
+            JSONArray data = response.optJSONArray("data");
+            ArrayList<Model> result = new ArrayList<>();
+            if (data != null) {
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject item = data.optJSONObject(i);
+                    if (item == null) continue;
+                    String id = item.optString("id", "");
+                    if (id.startsWith("gpt-") || id.matches("o[0-9].*") || id.startsWith("chatgpt-")) {
+                        result.add(new Model(id));
+                    }
+                }
+            }
+            if (result.isEmpty()) throw new IllegalStateException("مدل سازگار با گفتگوی متنی در حساب API پیدا نشد");
+            return Collections.unmodifiableList(result);
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     private static JSONArray buildTools() throws Exception {
         JSONArray tools = new JSONArray();
         tools.put(toolDefinition("get_proxy_pool_status",
@@ -218,7 +289,9 @@ public final class ChatGPTApiClient {
         return mentionsProxy && asksToSearch;
     }
 
-    private static JSONObject postChatCompletion(String apiKey, JSONObject request) throws Exception {
+    /** Streams text and assembles fragmented tool-call arguments before returning a normal chat message. */
+    private static JSONObject postStreamingChatCompletion(String apiKey, JSONObject request,
+                                                           Callback callback) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(API_URL).openConnection();
         try {
             connection.setRequestMethod("POST");
@@ -227,6 +300,7 @@ public final class ChatGPTApiClient {
             connection.setDoOutput(true);
             connection.setRequestProperty("Authorization", "Bearer " + apiKey);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("Accept", "text/event-stream");
             byte[] body = request.toString().getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(body.length);
             try (OutputStream output = connection.getOutputStream()) {
@@ -234,16 +308,106 @@ public final class ChatGPTApiClient {
             }
 
             int status = connection.getResponseCode();
-            InputStream stream = status >= 200 && status < 300
-                    ? connection.getInputStream() : connection.getErrorStream();
-            JSONObject response = new JSONObject(readAll(stream));
             if (status < 200 || status >= 300) {
-                String message = response.optJSONObject("error") != null
-                        ? response.getJSONObject("error").optString("message", "خطای API")
+                JSONObject errorResponse = new JSONObject(readAll(connection.getErrorStream()));
+                String message = errorResponse.optJSONObject("error") != null
+                        ? errorResponse.getJSONObject("error").optString("message", "خطای API")
                         : "خطای ارتباط با سرویس (" + status + ")";
                 throw new IllegalStateException(message);
             }
-            return response;
+
+            StringBuilder content = new StringBuilder();
+            TreeMap<Integer, JSONObject> toolCalls = new TreeMap<>();
+            boolean done = false;
+            String finishReason = "";
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (!line.startsWith("data:")) continue;
+                    String data = line.substring(5).trim();
+                    if (data.isEmpty()) continue;
+                    if ("[DONE]".equals(data)) {
+                        done = true;
+                        break;
+                    }
+                    JSONObject event = new JSONObject(data);
+                    if (event.has("error")) {
+                        JSONObject error = event.optJSONObject("error");
+                        throw new IllegalStateException(error == null ? "خطای جریان Chat Completions"
+                                : error.optString("message", "خطای جریان Chat Completions"));
+                    }
+                    JSONArray choices = event.optJSONArray("choices");
+                    if (choices == null || choices.length() == 0) continue;
+                    JSONObject choice = choices.optJSONObject(0);
+                    if (choice == null) continue;
+                    String reason = choice.optString("finish_reason", "");
+                    if (!reason.isEmpty() && !"null".equals(reason)) finishReason = reason;
+                    JSONObject delta = choice.optJSONObject("delta");
+                    if (delta == null) continue;
+                    String textDelta = delta.optString("content", "");
+                    if (!textDelta.isEmpty()) {
+                        content.append(textDelta);
+                        if (callback != null) {
+                            String partial = content.toString();
+                            AndroidUtilities.runOnUIThread(() -> callback.onProgress(partial));
+                        }
+                    }
+                    JSONArray callDeltas = delta.optJSONArray("tool_calls");
+                    if (callDeltas != null) {
+                        for (int i = 0; i < callDeltas.length(); i++) {
+                            JSONObject fragment = callDeltas.optJSONObject(i);
+                            if (fragment == null) continue;
+                            int index = fragment.optInt("index", i);
+                            JSONObject assembled = toolCalls.get(index);
+                            if (assembled == null) {
+                                assembled = new JSONObject();
+                                assembled.put("type", "function");
+                                assembled.put("function", new JSONObject());
+                                toolCalls.put(index, assembled);
+                            }
+                            String id = fragment.optString("id", "");
+                            if (!id.isEmpty()) assembled.put("id", id);
+                            JSONObject fragmentFunction = fragment.optJSONObject("function");
+                            if (fragmentFunction != null) {
+                                JSONObject function = assembled.getJSONObject("function");
+                                String name = fragmentFunction.optString("name", "");
+                                if (!name.isEmpty()) function.put("name",
+                                        function.optString("name", "") + name);
+                                String arguments = fragmentFunction.optString("arguments", "");
+                                if (!arguments.isEmpty()) function.put("arguments",
+                                        function.optString("arguments", "") + arguments);
+                            }
+                        }
+                    }
+                }
+            }
+            if (!done || finishReason.isEmpty()) {
+                throw new IllegalStateException("جریان Chat Completions بدون پایان معتبر متوقف شد");
+            }
+
+            JSONObject message = new JSONObject();
+            message.put("role", "assistant");
+            message.put("content", content.toString());
+            if (!toolCalls.isEmpty()) {
+                JSONArray assembledCalls = new JSONArray();
+                for (Map.Entry<Integer, JSONObject> entry : toolCalls.entrySet()) {
+                    JSONObject call = entry.getValue();
+                    if (call.optString("id", "").isEmpty()) {
+                        throw new IllegalStateException("شناسه فراخوانی ابزار در جریان ناقص است");
+                    }
+                    assembledCalls.put(call);
+                }
+                message.put("tool_calls", assembledCalls);
+            }
+            JSONObject choice = new JSONObject();
+            choice.put("message", message);
+            choice.put("finish_reason", finishReason);
+            JSONArray choices = new JSONArray();
+            choices.put(choice);
+            JSONObject result = new JSONObject();
+            result.put("choices", choices);
+            return result;
         } finally {
             connection.disconnect();
         }
