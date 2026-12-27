@@ -335,6 +335,7 @@ public class FilePathDatabase {
             ensureDatabaseCreated();
             if (database == null) return;
             SQLitePreparedStatement state = null;
+            SQLitePreparedStatement dialogState = null;
             try {
                 state = database.executeFast("UPDATE paths SET path = ? WHERE document_id = ? AND dc_id = ? AND type = ?");
                 state.requery();
@@ -343,14 +344,19 @@ public class FilePathDatabase {
                 state.bindInteger(3, dc);
                 state.bindInteger(4, type);
                 state.step();
-                database.executeFast("UPDATE paths_by_dialog_id SET path = '" + movedPath.replace("'", "''")
-                        + "' WHERE path = '" + oldPath.replace("'", "''") + "'").stepThis().dispose();
+
+                dialogState = database.executeFast("UPDATE paths_by_dialog_id SET path = ? WHERE path = ?");
+                dialogState.requery();
+                dialogState.bindString(1, movedPath);
+                dialogState.bindString(2, oldPath);
+                dialogState.step();
                 invalidateDirCache(oldPath);
                 invalidateDirCache(movedPath);
             } catch (Throwable e) {
                 FileLog.e(e);
             } finally {
                 if (state != null) state.dispose();
+                if (dialogState != null) dialogState.dispose();
             }
         };
         if (onDatabaseQueue) update.run(); else postRunnable(update);
