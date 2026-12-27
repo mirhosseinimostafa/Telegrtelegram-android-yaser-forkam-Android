@@ -186,7 +186,11 @@ public final class ProxyPoolController {
 
     private static HttpURLConnection openSourceConnection(String source) throws Exception {
         Proxy javaProxy = Proxy.NO_PROXY;
-        if (SharedConfig.isProxyEnabled()) {
+        // Check the persisted toggle, not isProxyEnabled(): the latter also requires
+        // a non-null currentProxy and could otherwise silently permit a direct fetch.
+        boolean telegramProxyRequested = MessagesController.getGlobalMainSettings()
+                .getBoolean("proxy_enabled", false);
+        if (telegramProxyRequested) {
             SharedConfig.ProxyInfo active = SharedConfig.currentProxy;
             if (active == null || active.settings == null) {
                 throw new IllegalStateException("Proxy is enabled but no active proxy is available; source refresh paused to avoid a direct connection.");
