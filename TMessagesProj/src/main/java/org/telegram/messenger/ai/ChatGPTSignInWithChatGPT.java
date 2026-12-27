@@ -89,6 +89,7 @@ public final class ChatGPTSignInWithChatGPT {
         NanoHTTPD server = null;
         try {
             String existingClientId = secureStore.getCredential("siwc_active");
+            if (existingClientId == null) existingClientId = secureStore.getCredential("siwc_pending_client_id");
             JSONObject existingRecord = existingClientId == null ? null : getRecord(existingClientId);
             String expectedSubject = existingRecord == null ? "" : existingRecord.optString("subject", "");
             String state = randomToken(32);
@@ -130,6 +131,10 @@ public final class ChatGPTSignInWithChatGPT {
                                 "Incomplete registration callback. Return to the app and retry.");
                     }
                     String callbackRedirectUri = "http://127.0.0.1:" + getListeningPort() + "/auth/callback";
+                    if (secureStore.getCredential("siwc_active") == null) {
+                        // Persist the issued registration before exchanging the one-time code.
+                        secureStore.putCredential("siwc_pending_client_id", clientId);
+                    }
                     EXECUTOR.execute(() -> {
                         stopQuietly(this);
                         exchangeAndStore(code, clientId, verifier, nonce, expectedSubject,
@@ -256,6 +261,7 @@ public final class ChatGPTSignInWithChatGPT {
             record.put("scope", scope);
             secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
             secureStore.putCredential("siwc_active", clientId);
+            secureStore.removeCredential("siwc_pending_client_id");
 
             Profile profile = new Profile(clientId, subject, claims.optString("email", ""), planUsage);
             if (callback != null) callback.onSuccess(profile);
@@ -360,6 +366,7 @@ public final class ChatGPTSignInWithChatGPT {
         } catch (Exception ignored) {
         }
         secureStore.removeCredential("siwc_active");
+        secureStore.removeCredential("siwc_pending_client_id");
     }
 
     /** Local disconnect. No undocumented remote revocation endpoint is assumed. */
