@@ -52,6 +52,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private TextView telegramContextStatus;
     private ChatGPTPlanTaskClient planTaskClient;
     private String selectedPlanModel = "";
+    private String selectedApiModel = "";
     private String lastTelegramContext = "";
 
     @Override
@@ -167,11 +168,61 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             }
         });
 
+        Button chooseApiModel = new Button(context);
+        chooseApiModel.setText("انتخاب مدل گفتگوی عمومی با API");
+        controlsContainer.addView(chooseApiModel, new LinearLayout.LayoutParams(-1, dp(40)));
+        chooseApiModel.setOnClickListener(v -> {
+            if (!client.hasApiKey()) {
+                Toast.makeText(getParentActivity(), "ابتدا کلید API شخصی را ذخیره کن", Toast.LENGTH_LONG).show();
+                return;
+            }
+            chooseApiModel.setEnabled(false);
+            chooseApiModel.setText("در حال دریافت مدل‌های API...");
+            client.fetchAvailableModels(new ChatGPTApiClient.ModelsCallback() {
+                @Override
+                public void onSuccess(List<ChatGPTApiClient.Model> models) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        chooseApiModel.setEnabled(true);
+                        String[] labels = new String[models.size()];
+                        int selected = 0;
+                        for (int i = 0; i < models.size(); i++) {
+                            labels[i] = models.get(i).id;
+                            if (models.get(i).id.equals(selectedApiModel)) selected = i;
+                        }
+                        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                                .setTitle("مدل‌های در دسترس API")
+                                .setItems(labels, (dialog, which) -> {
+                                    if (which >= 0 && which < models.size()) {
+                                        selectedApiModel = models.get(which).id;
+                                        chooseApiModel.setText("مدل عمومی: " + selectedApiModel);
+                                    }
+                                }).show();
+                        if (selectedApiModel.isEmpty() && !models.isEmpty()) {
+                            selectedApiModel = models.get(selected).id;
+                            chooseApiModel.setText("مدل عمومی: " + selectedApiModel);
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(String message) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        chooseApiModel.setEnabled(true);
+                        chooseApiModel.setText("انتخاب مدل گفتگوی عمومی با API");
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        });
+
         Button removeApiKeyButton = new Button(context);
         removeApiKeyButton.setText("حذف کلید API ذخیره‌شده");
         controlsContainer.addView(removeApiKeyButton, new LinearLayout.LayoutParams(-1, dp(40)));
         removeApiKeyButton.setOnClickListener(v -> {
             client.removeApiKey();
+            selectedApiModel = "";
             Toast.makeText(getParentActivity(), "کلید API از حافظه امن حذف شد", Toast.LENGTH_SHORT).show();
         });
 
@@ -553,18 +604,34 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         addMessage("شما", prompt, true);
         sendButton.setEnabled(false);
         sendButton.setText("در حال دریافت پاسخ...");
-        client.send(conversationId, prompt, new ChatGPTApiClient.Callback() {
+        TextView progressView = new TextView(getParentActivity());
+        progressView.setTextSize(14);
+        progressView.setPadding(dp(12), dp(10), dp(12), dp(10));
+        progressView.setText("دستیار\nدر حال آماده‌سازی پاسخ...");
+        messagesContainer.addView(progressView, new LinearLayout.LayoutParams(-1, -2));
+        client.send(conversationId, prompt, selectedApiModel, new ChatGPTApiClient.Callback() {
             @Override
             public void onSuccess(String answer) {
                 if (fragmentView == null) return;
+                messagesContainer.removeView(progressView);
                 addMessage("دستیار", answer, false);
                 sendButton.setEnabled(true);
                 sendButton.setText("ارسال پیام");
             }
 
             @Override
+            public void onProgress(String partialAnswer) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (fragmentView == null) return;
+                    progressView.setText("دستیار\n" + partialAnswer);
+                    messagesScroll.post(() -> messagesScroll.fullScroll(View.FOCUS_DOWN));
+                });
+            }
+
+            @Override
             public void onError(String message) {
                 if (fragmentView == null) return;
+                messagesContainer.removeView(progressView);
                 addMessage("خطا", message, false);
                 sendButton.setEnabled(true);
                 sendButton.setText("ارسال پیام");
