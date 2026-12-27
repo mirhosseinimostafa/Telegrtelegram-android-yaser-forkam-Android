@@ -94,7 +94,14 @@ public final class ChatGPTSignInWithChatGPT {
             String lastClientId = secureStore.getCredential("siwc_last_client_id");
             final String existingClientId = activeClientId != null ? activeClientId
                     : pendingClientId != null ? pendingClientId : lastClientId;
-            JSONObject existingRecord = existingClientId == null ? null : getRecord(existingClientId);
+            JSONObject existingRecord = null;
+            if (existingClientId != null) {
+                try {
+                    existingRecord = getRecord(existingClientId);
+                } catch (Exception ignored) {
+                    // A pending dynamic registration has an issued ID but no token record yet.
+                }
+            }
             String expectedSubject = existingRecord == null ? "" : existingRecord.optString("subject", "");
             String state = randomToken(32);
             String nonce = randomToken(32);
