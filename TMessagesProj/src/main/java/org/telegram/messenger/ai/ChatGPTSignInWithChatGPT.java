@@ -90,8 +90,10 @@ public final class ChatGPTSignInWithChatGPT {
         NanoHTTPD server = null;
         try {
             String activeClientId = secureStore.getCredential("siwc_active");
-            final String existingClientId = activeClientId != null
-                    ? activeClientId : secureStore.getCredential("siwc_pending_client_id");
+            String pendingClientId = secureStore.getCredential("siwc_pending_client_id");
+            String lastClientId = secureStore.getCredential("siwc_last_client_id");
+            final String existingClientId = activeClientId != null ? activeClientId
+                    : pendingClientId != null ? pendingClientId : lastClientId;
             JSONObject existingRecord = existingClientId == null ? null : getRecord(existingClientId);
             String expectedSubject = existingRecord == null ? "" : existingRecord.optString("subject", "");
             String state = randomToken(32);
@@ -346,7 +348,8 @@ public final class ChatGPTSignInWithChatGPT {
             Set<String> scopes = new HashSet<>(Arrays.asList(record.optString("scope", "").split("\\s+")));
             return new Profile(clientId, record.optString("subject", ""),
                     record.optString("email", ""),
-                    scopes.contains("chatgpt.tokens.use.direct") && scopes.contains("resource.invoke"));
+                    !record.optString("access_token", "").isEmpty()
+                            && scopes.contains("chatgpt.tokens.use.direct") && scopes.contains("resource.invoke"));
         } catch (Exception ignored) {
             return null;
         }
@@ -437,9 +440,17 @@ public final class ChatGPTSignInWithChatGPT {
         return false;
     }
 
-    /** Clears a saved local profile after its renewable session has been revoked or sign-out is completed. */
+    /** Clears renewable credentials but retains the issued registration for safe reauthorization. */
     public void disconnect(String clientId) {
-        if (clientId != null && clientId.matches("[A-Za-z0-9._-]{1,160}")) {
+        if (clientId == null || !clientId.matches("[A-Za-z0-9._-]{1,160}")) return;
+        try {
+            JSONObject record = getRecord(clientId);
+            record.put("access_token", "");
+            record.put("refresh_token", "");
+            record.put("expires_at", 0L);
+            secureStore.putCredential(PROFILE_PREFIX + clientId, record.toString());
+            secureStore.putCredential("siwc_last_client_id", clientId);
+        } catch (Exception ignored) {
             secureStore.removeCredential(PROFILE_PREFIX + clientId);
         }
     }
