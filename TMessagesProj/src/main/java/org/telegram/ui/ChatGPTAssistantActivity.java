@@ -222,6 +222,11 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             }
             summarizeWithPlan.setEnabled(false);
             summarizeWithPlan.setText("در حال خلاصه‌سازی...");
+            TextView streamProgress = new TextView(getParentActivity());
+            streamProgress.setTextSize(13);
+            streamProgress.setPadding(dp(12), dp(10), dp(12), dp(10));
+            streamProgress.setText("خلاصه ChatGPT\nدر حال آماده‌سازی...");
+            messagesContainer.addView(streamProgress, new LinearLayout.LayoutParams(-1, -2));
             planTaskClient.runTelegramTask(profile.clientId,
                     ChatGPTPlanTaskClient.Task.SUMMARIZE_SELECTED_MESSAGES,
                     lastTelegramContext, "", new ChatGPTPlanTaskClient.Callback() {
@@ -231,8 +236,18 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                                 if (fragmentView == null) return;
                                 summarizeWithPlan.setEnabled(true);
                                 summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
+                                messagesContainer.removeView(streamProgress);
                                 client.saveAssistantMessage(conversationId, result);
                                 addMessage("خلاصه ChatGPT", result, false);
+                            });
+                        }
+
+                        @Override
+                        public void onProgress(String partialText) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (fragmentView == null) return;
+                                streamProgress.setText("خلاصه ChatGPT\n" + partialText);
+                                messagesScroll.post(() -> messagesScroll.fullScroll(View.FOCUS_DOWN));
                             });
                         }
 
@@ -242,6 +257,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                                 if (fragmentView == null) return;
                                 summarizeWithPlan.setEnabled(true);
                                 summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
+                                messagesContainer.removeView(streamProgress);
                                 Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
                             });
                         }
