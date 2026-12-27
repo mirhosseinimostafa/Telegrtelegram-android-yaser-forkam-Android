@@ -142,9 +142,19 @@ public final class ChatGPTSignInWithChatGPT {
                                 "Incomplete registration callback. Return to the app and retry.");
                     }
                     String callbackRedirectUri = "http://127.0.0.1:" + getListeningPort() + "/auth/callback";
-                    if (secureStore.getCredential("siwc_active") == null) {
-                        // Persist the issued registration before exchanging the one-time code.
-                        secureStore.putCredential("siwc_pending_client_id", clientId);
+                    try {
+                        if (secureStore.getCredential("siwc_active") == null) {
+                            // Persist the issued registration before exchanging the one-time code.
+                            secureStore.putCredential("siwc_pending_client_id", clientId);
+                        }
+                    } catch (Exception e) {
+                        EXECUTOR.execute(() -> {
+                            stopQuietly(this);
+                            if (callback != null) callback.onError(
+                                    "ذخیره شناسه ثبت‌نام ورود ناموفق بود: " + safeMessage(e.getMessage()));
+                        });
+                        return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain",
+                                "Could not safely persist sign-in registration. Return to the app and retry.");
                     }
                     EXECUTOR.execute(() -> {
                         stopQuietly(this);
