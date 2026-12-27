@@ -541,6 +541,18 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                     .setMessage("دستیار فقط ۱۵ پیام اخیر از هر گفت‌وگوی انتخاب‌شده را می‌خواند. پیام‌های محرمانه و محتوای محافظت‌شده نادیده گرفته می‌شوند. متن قبل از ارسال به هوش مصنوعی در کادر پیام نمایش داده می‌شود و بدون فشردن دکمه ارسال، آپلود نمی‌شود.")
                     .setNegativeButton("انصراف", null)
                     .setPositiveButton("اجازه می‌دهم", (dialog, which) -> {
+                        // A changed allowlist invalidates text loaded under the previous selection.
+                        if (!lastTelegramContext.isEmpty()) {
+                            String currentPrompt = promptInput == null ? "" : promptInput.getText().toString();
+                            String marker = "\n\n--- متن چت‌های انتخاب‌شده (برای بازبینی) ---\n";
+                            int markerIndex = currentPrompt.indexOf(marker);
+                            if (markerIndex >= 0) {
+                                promptInput.setText(currentPrompt.substring(0, markerIndex).trim());
+                            } else if (currentPrompt.startsWith(lastTelegramContext)) {
+                                promptInput.setText(currentPrompt.substring(lastTelegramContext.length()).trim());
+                            }
+                            lastTelegramContext = "";
+                        }
                         assistantPermissions.setSelectedDialogIds(selected);
                         assistantPermissions.setGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS, true);
                         updateTelegramContextStatus();
