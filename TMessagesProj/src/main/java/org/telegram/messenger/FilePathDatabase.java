@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import android.os.Looper;
+import android.os.Environment;
 import android.util.LongSparseArray;
 
 import org.telegram.SQLite.SQLiteCursor;
@@ -237,10 +238,12 @@ public class FilePathDatabase {
             }
             return null;
         } else if (path != null) {
+            String resolved = resolveMovedPath(documentId, dc, type, path,
+                    dispatchQueue != null && Thread.currentThread() == dispatchQueue);
             if (BuildVars.DEBUG_VERSION) {
-                FileLog.d("get file path cached id=" + documentId + " dc=" + dc + " type=" + type + " path=" + path + " in " + (System.currentTimeMillis() - start) + "ms");
+                FileLog.d("get file path cached id=" + documentId + " dc=" + dc + " type=" + type + " path=" + resolved + " in " + (System.currentTimeMillis() - start) + "ms");
             }
-            return path;
+            return resolved;
         }
         if (dispatchQueue != null && Thread.currentThread() == dispatchQueue) {
             useQueue = false;
@@ -269,6 +272,9 @@ public class FilePathDatabase {
                             cursor.dispose();
                         }
                     }
+                }
+                if (res[0] != null) {
+                    res[0] = resolveMovedPath(documentId, dc, type, res[0], true);
                 }
                 syncLatch.countDown();
             });
@@ -304,12 +310,69 @@ public class FilePathDatabase {
                 }
             }
             if (res != null) {
+                res = resolveMovedPath(documentId, dc, type, res,
+                        dispatchQueue != null && Thread.currentThread() == dispatchQueue);
                 cache.put(key, res);
             } else {
                 cache.put(key, NULL_PATH);
             }
             return res;
         }
+    }
+
+    /**
+     * If the user moved a previously downloaded Telegram file with a file manager,
+     * find its unique same-name file in the app's documented Telegram media folders
+     * and update the existing document-id mapping. Ambiguous names are never guessed.
+     */
+    private String resolveMovedPath(long documentId, int dc, int type, String oldPath, boolean onDatabaseQueue) {
+        if (oldPath == null || oldPath.isEmpty() || new File(oldPath).isFile()) return oldPath;
+        String movedPath = findMovedMediaPath(new File(oldPath).getName());
+        if (movedPath == null) return oldPath;
+        String key = documentId + "_" + dc + "_" + type;
+        cache.put(key, movedPath);
+        Runnable update = () -> {
+            ensureDatabaseCreated();
+            if (database == null) return;
+            SQLitePreparedStatement state = null;
+            try {
+                state = database.executeFast("UPDATE paths SET path = ? WHERE document_id = ? AND dc_id = ? AND type = ?");
+                state.requery();
+                state.bindString(1, movedPath);
+                state.bindLong(2, documentId);
+                state.bindInteger(3, dc);
+                state.bindInteger(4, type);
+                state.step();
+                database.executeFast("UPDATE paths_by_dialog_id SET path = '" + movedPath.replace("'", "''")
+                        + "' WHERE path = '" + oldPath.replace("'", "''") + "'").stepThis().dispose();
+                invalidateDirCache(oldPath);
+                invalidateDirCache(movedPath);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                if (state != null) state.dispose();
+            }
+        };
+        if (onDatabaseQueue) update.run(); else postRunnable(update);
+        return movedPath;
+    }
+
+    private String findMovedMediaPath(String fileName) {
+        if (fileName == null || fileName.isEmpty()) return null;
+        File root = Environment.getExternalStorageDirectory();
+        String[] folders = {
+                "Pictures/Telegram", "Movies/Telegram", "Music/Telegram",
+                "Documents/Telegram", "Download/Telegram",
+                "Telegram/Telegram Images", "Telegram/Telegram Video",
+                "Android/media/org.telegram.messenger/Telegram"
+        };
+        HashSet<String> matches = new HashSet<>();
+        for (String folder : folders) {
+            File candidate = new File(new File(root, folder), fileName);
+            if (candidate.isFile()) matches.add(candidate.getAbsolutePath());
+            if (matches.size() > 1) return null;
+        }
+        return matches.size() == 1 ? matches.iterator().next() : null;
     }
 
     public void ensureDatabaseCreated() {
