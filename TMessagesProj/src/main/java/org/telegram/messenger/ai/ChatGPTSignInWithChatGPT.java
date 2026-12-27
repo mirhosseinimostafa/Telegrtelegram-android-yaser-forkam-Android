@@ -360,17 +360,83 @@ public final class ChatGPTSignInWithChatGPT {
         }
     }
 
-    public void disconnectActive() {
-        try {
-            String clientId = secureStore.getCredential("siwc_active");
-            if (clientId != null) disconnect(clientId);
-        } catch (Exception ignored) {
-        }
-        secureStore.removeCredential("siwc_active");
-        secureStore.removeCredential("siwc_pending_client_id");
+    public interface DisconnectCallback {
+        void onComplete(boolean remoteRevoked);
     }
 
-    /** Local disconnect. No undocumented remote revocation endpoint is assumed. */
+    public void disconnectActive() {
+        disconnectActive(null);
+    }
+
+    /** Revokes the renewable session through the published OIDC discovery endpoint, then clears local tokens. */
+    public void disconnectActive(DisconnectCallback callback) {
+        EXECUTOR.execute(() -> {
+            boolean remoteRevoked = false;
+            String clientId = null;
+            try {
+                clientId = secureStore.getCredential("siwc_active");
+                if (clientId != null) {
+                    JSONObject record = getRecord(clientId);
+                    String refreshToken = record.optString("refresh_token", "");
+                    if (!refreshToken.isEmpty()) {
+                        remoteRevoked = revokeRefreshToken(clientId, refreshToken);
+                    }
+                    disconnect(clientId);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                secureStore.removeCredential("siwc_active");
+                secureStore.removeCredential("siwc_pending_client_id");
+                if (callback != null) {
+                    final boolean result = remoteRevoked;
+                    AndroidUtilities.runOnUIThread(() -> callback.onComplete(result));
+                }
+            }
+        });
+    }
+
+    private static boolean revokeRefreshToken(String clientId, String refreshToken) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            HttpURLConnection connection = null;
+            try {
+                JSONObject discovery = getJson(ISSUER + "/.well-known/openid-configuration");
+                String endpoint = discovery.optString("revocation_endpoint", "");
+                if (endpoint.isEmpty()) return false;
+                String body = form("token", refreshToken)
+                        + "&" + form("token_type_hint", "refresh_token")
+                        + "&" + form("client_id", clientId);
+                connection = (HttpURLConnection) new URL(endpoint).openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(15000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(bytes.length);
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(bytes);
+                }
+                int status = connection.getResponseCode();
+                if (status == 200) return true;
+                if (status < 500) return false;
+            } catch (Exception ignored) {
+                // Retry transient network and server failures while the refresh token remains available.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            if (attempt < 2) {
+                try {
+                    Thread.sleep(attempt == 0 ? 500L : 1500L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Clears a saved local profile after its renewable session has been revoked or sign-out is completed. */
     public void disconnect(String clientId) {
         if (clientId != null && clientId.matches("[A-Za-z0-9._-]{1,160}")) {
             secureStore.removeCredential(PROFILE_PREFIX + clientId);
