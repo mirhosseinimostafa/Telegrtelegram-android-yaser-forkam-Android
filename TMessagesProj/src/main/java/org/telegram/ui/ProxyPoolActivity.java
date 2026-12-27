@@ -243,6 +243,7 @@ public class ProxyPoolActivity extends BaseFragment {
         if (status == null || controller == null) return;
         int total = controller.getRepository().getEntries().size();
         int healthy = controller.getRepository().getAvailableEntries().size();
-        status.setText("مخزن خودکار: " + total + " از ظرفیت ۵۰\nپروکسی‌های تأییدشده سالم: " + healthy);
+        status.setText("مخزن خودکار: " + total + " از ظرفیت ۵۰\nپروکسی‌های سالم و تأییدشده: " + healthy
+                + " (هدف: ۱۵؛ یک مورد فعال و بقیه ذخیره آماده)");
     }
 }
