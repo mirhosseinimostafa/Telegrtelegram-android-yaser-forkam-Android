@@ -225,7 +225,8 @@ public final class ChatGPTPlanTaskClient {
                         output.append(delta);
                         if (callback != null) callback.onProgress(output.toString());
                     }
-                } else if ("response.failed".equals(type) || "error".equals(type)) {
+                } else if ("response.failed".equals(type) || "response.incomplete".equals(type)
+                        || "error".equals(type)) {
                     JSONObject error = event.optJSONObject("error");
                     throw new IllegalStateException(error == null
                             ? "تولید پاسخ در Responses API ناموفق شد"
