@@ -1,4 +1,5 @@
 name: Android build verification
+# Re-trigger verification for the latest V7 source.
 
 on:
   push:
