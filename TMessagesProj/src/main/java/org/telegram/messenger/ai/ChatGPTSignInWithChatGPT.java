@@ -154,9 +154,9 @@ public final class ChatGPTSignInWithChatGPT {
             String authClientId = existingClientId == null ? "dynamic_agent_client" : existingClientId;
             Uri.Builder uri = Uri.parse(AUTHORIZE_URL).buildUpon()
                     .appendQueryParameter("client_id", authClientId);
-            if (existingRecord == null) {
+            if (existingClientId == null) {
                 uri.appendQueryParameter("agent_name_hint", appName);
-            } else {
+            } else if (existingRecord != null) {
                 String idTokenHint = existingRecord.optString("id_token", "");
                 String loginHint = existingRecord.optString("email", "");
                 if (!idTokenHint.isEmpty()) uri.appendQueryParameter("id_token_hint", idTokenHint);
