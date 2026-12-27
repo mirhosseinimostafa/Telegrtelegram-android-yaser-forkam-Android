@@ -132,9 +132,16 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         disconnectButton.setText("قطع اتصال حساب ChatGPT");
         controlsContainer.addView(disconnectButton, new LinearLayout.LayoutParams(-1, dp(40)));
         disconnectButton.setOnClickListener(v -> {
-            signInClient.disconnectActive();
-            updateChatGptAccountStatus();
-            Toast.makeText(getParentActivity(), "اطلاعات اتصال محلی پاک شد", Toast.LENGTH_SHORT).show();
+            disconnectButton.setEnabled(false);
+            signInClient.disconnectActive(remoteRevoked -> AndroidUtilities.runOnUIThread(() -> {
+                if (fragmentView == null) return;
+                disconnectButton.setEnabled(true);
+                updateChatGptAccountStatus();
+                Toast.makeText(getParentActivity(), remoteRevoked
+                        ? "نشست ChatGPT از سمت OpenAI لغو و اطلاعات محلی پاک شد"
+                        : "اطلاعات محلی پاک شد؛ لغو نشست از سمت OpenAI تأیید نشد. در تنظیمات ChatGPT نیز اتصال را قطع کن.",
+                        Toast.LENGTH_LONG).show();
+            }));
         });
         updateChatGptAccountStatus();
 
@@ -382,14 +389,20 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                 .setMessage("ورود ChatGPT، کلید API و مجوزهای دسترسی دستیار به چت‌ها لغو می‌شوند. تاریخچه محلی گفتگوها حذف نمی‌شود.")
                 .setNegativeButton("انصراف", null)
                 .setPositiveButton("قطع کن", (dialog, which) -> {
-                    signInClient.disconnectActive();
+                    signInClient.disconnectActive(remoteRevoked -> AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        updateChatGptAccountStatus();
+                        updateTelegramContextStatus();
+                        Toast.makeText(getParentActivity(), remoteRevoked
+                                ? "دسترسی‌ها قطع و نشست ChatGPT از OpenAI لغو شد"
+                                : "دسترسی‌ها و توکن‌های محلی پاک شدند؛ لغو نشست از OpenAI تأیید نشد",
+                                Toast.LENGTH_LONG).show();
+                    }));
                     client.removeApiKey();
                     assistantPermissions.revokeAll();
                     lastTelegramContext = "";
                     if (promptInput != null) promptInput.setText("");
-                    updateChatGptAccountStatus();
                     updateTelegramContextStatus();
-                    Toast.makeText(getParentActivity(), "دسترسی‌ها و کلیدها قطع شدند", Toast.LENGTH_LONG).show();
                 }).show());
 
         telegramContextStatus = new TextView(context);
