@@ -35,6 +35,8 @@ import java.util.Set;
 public final class ProxyPoolController {
     private static final long RESERVE_RECHECK_INTERVAL_MS = 2 * 60 * 1000L;
     private static final int MAX_CHECKS_PER_BATCH = 10;
+    // Maintain one active candidate plus a healthy reserve pool of up to fifteen.
+    private static final int TARGET_HEALTHY_POOL_SIZE = 15;
     private static final String SOURCE_SET_KEY = "https_sources_v1";
     private static final int MAX_SOURCE_COUNT = 20;
     private static final int MAX_SOURCE_BYTES = 512 * 1024;
@@ -238,10 +240,16 @@ public final class ProxyPoolController {
     public void checkPendingCandidates(ProxySettings excluded, CheckListener listener) {
         List<ProxyPoolRepository.Entry> entries = repository.getEntries();
         long now = System.currentTimeMillis();
+        int healthyCount = repository.getAvailableEntries().size();
+        boolean needInitialCandidates = healthyCount < TARGET_HEALTHY_POOL_SIZE;
         ArrayList<ProxyPoolRepository.Entry> due = new ArrayList<>();
         for (ProxyPoolRepository.Entry entry : entries) {
-            boolean stale = entry.checkedAt == 0L || now - entry.checkedAt >= RESERVE_RECHECK_INTERVAL_MS;
-            if ((!entry.available || stale)
+            boolean staleHealthy = entry.available
+                    && now - entry.checkedAt >= RESERVE_RECHECK_INTERVAL_MS;
+            boolean firstTestNeeded = !entry.available && entry.checkedAt == 0L
+                    && needInitialCandidates;
+            boolean confirmFailure = !entry.available && entry.consecutiveFailures > 0;
+            if ((staleHealthy || firstTestNeeded || confirmFailure)
                     && (excluded == null || !excluded.equals(entry.settings))) {
                 due.add(entry);
             }
