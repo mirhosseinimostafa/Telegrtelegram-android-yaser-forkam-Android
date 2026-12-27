@@ -265,11 +265,11 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         grantStorageStatus.setOnClickListener(v -> {
             if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
                 try {
-                    startActivity(new android.content.Intent(
+                    getParentActivity().startActivity(new android.content.Intent(
                             android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                             android.net.Uri.parse("package:" + getParentActivity().getPackageName())));
                 } catch (Exception e) {
-                    startActivity(new android.content.Intent(
+                    getParentActivity().startActivity(new android.content.Intent(
                             android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
                 }
                 Toast.makeText(getParentActivity(), "پس از فعال‌کردن مجوز، دوباره این گزینه را بزن", Toast.LENGTH_LONG).show();
@@ -338,7 +338,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         messagesContainer.setOrientation(LinearLayout.VERTICAL);
         messagesContainer.setPadding(0, dp(8), 0, dp(8));
         messagesScroll.addView(messagesContainer, new ScrollView.LayoutParams(-1, -2));
-        LinearLayout scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
         scrollParams.topMargin = dp(8);
         root.addView(messagesScroll, scrollParams);
 
