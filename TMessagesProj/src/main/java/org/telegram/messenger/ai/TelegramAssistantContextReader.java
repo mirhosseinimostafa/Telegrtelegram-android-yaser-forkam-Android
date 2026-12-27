@@ -39,12 +39,20 @@ public final class TelegramAssistantContextReader {
 
     private void readNext(ArrayList<Long> dialogs, int index, StringBuilder output,
                           int count, int skipped, Callback callback) {
+        if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)) {
+            if (callback != null) callback.onError("مجوز خواندن چت‌ها هنگام پردازش لغو شد؛ هیچ محتوای دیگری خوانده نشد");
+            return;
+        }
         if (index >= dialogs.size() || output.length() >= MAX_TOTAL_CHARS) {
             if (callback != null) callback.onLoaded(output.toString(), count,
                     skipped > 0 ? "محتوای محافظت‌شده، محرمانه یا بدون متن نادیده گرفته شد." : "");
             return;
         }
         long dialogId = dialogs.get(index);
+        if (!permissions.canReadDialog(dialogId)) {
+            readNext(dialogs, index + 1, output, count, skipped + 1, callback);
+            return;
+        }
         if (DialogObject.isEncryptedDialog(dialogId)) {
             readNext(dialogs, index + 1, output, count, skipped + 1, callback);
             return;
@@ -73,6 +81,13 @@ public final class TelegramAssistantContextReader {
         request.min_id = 0;
         request.hash = 0;
         ConnectionsManager.getInstance(account).sendRequest(request, (response, error) -> {
+            // Permission may be revoked while the network request is in flight.
+            if (!permissions.canReadDialog(dialogId)) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (callback != null) callback.onError("مجوز این گفت‌وگو لغو شد؛ محتوای دریافتی به دستیار تحویل داده نشد");
+                });
+                return;
+            }
             if (error != null || !(response instanceof TLRPC.messages_Messages)) {
                 AndroidUtilities.runOnUIThread(() ->
                         readNext(dialogs, index + 1, output, count, skipped + 1, callback));
