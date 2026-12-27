@@ -161,6 +161,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
         saveKeyButton.setOnClickListener(v -> {
             try {
                 client.saveApiKey(apiKeyInput.getText().toString());
+                selectedApiModel = "";
                 apiKeyInput.setText("");
                 Toast.makeText(getParentActivity(), "کلید به‌صورت رمزگذاری‌شده ذخیره شد", Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
