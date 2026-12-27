@@ -44,7 +44,6 @@ public final class ChatGPTApiClient {
     private static final String API_PROFILE = "openai_api";
     private static final String API_URL = "https://api.openai.com/v1/chat/completions";
     private static final String MODELS_URL = "https://api.openai.com/v1/models";
-    private static final String DEFAULT_MODEL = "gpt-4.1-mini";
     private static final int MAX_TOOL_ROUNDS = 3;
 
     private final ChatGPTSecureStore secureStore;
@@ -132,7 +131,7 @@ public final class ChatGPTApiClient {
             try {
                 String apiKey = readApiKey();
                 String model = selectedModel == null || selectedModel.trim().isEmpty()
-                        ? DEFAULT_MODEL : selectedModel.trim();
+                        ? fetchModels(apiKey).get(0).id : selectedModel.trim();
 
                 JSONArray messages = new JSONArray();
                 JSONObject system = new JSONObject();
