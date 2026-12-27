@@ -51,6 +51,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
     private TelegramAssistantContextReader contextReader;
     private TextView telegramContextStatus;
     private ChatGPTPlanTaskClient planTaskClient;
+    private String selectedPlanModel = "";
     private String lastTelegramContext = "";
 
     @Override
@@ -107,6 +108,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
                     AndroidUtilities.runOnUIThread(() -> {
                         if (fragmentView == null) return;
                         signInButton.setEnabled(true);
+                        selectedPlanModel = "";
                         updateChatGptAccountStatus();
                         String message = profile.planUsageGranted
                                 ? "حساب شناسایی شد و مجوز استفاده از پلن در توکن وجود دارد؛ خلاصه‌سازی پیام‌های انتخاب‌شده با این مجوز فعال است."
@@ -207,6 +209,56 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             });
         });
 
+        Button choosePlanModel = new Button(context);
+        choosePlanModel.setText("انتخاب مدل مجاز حساب ChatGPT");
+        controlsContainer.addView(choosePlanModel, new LinearLayout.LayoutParams(-1, dp(40)));
+        choosePlanModel.setOnClickListener(v -> {
+            ChatGPTSignInWithChatGPT.Profile profile = signInClient.getActiveProfile();
+            if (profile == null || !profile.planUsageGranted) {
+                Toast.makeText(getParentActivity(), "ابتدا با حساب دارای مجوز استفاده از پلن وارد شو", Toast.LENGTH_LONG).show();
+                return;
+            }
+            choosePlanModel.setEnabled(false);
+            choosePlanModel.setText("در حال دریافت فهرست مدل‌ها...");
+            planTaskClient.fetchAvailableModels(profile.clientId, new ChatGPTPlanTaskClient.ModelsCallback() {
+                @Override
+                public void onSuccess(List<ChatGPTPlanTaskClient.Model> models) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        choosePlanModel.setEnabled(true);
+                        String[] labels = new String[models.size()];
+                        int selected = 0;
+                        for (int i = 0; i < models.size(); i++) {
+                            labels[i] = models.get(i).displayName;
+                            if (models.get(i).slug.equals(selectedPlanModel)) selected = i;
+                        }
+                        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                                .setTitle("مدل‌های مجاز حساب")
+                                .setItems(labels, (dialog, which) -> {
+                                    if (which >= 0 && which < models.size()) {
+                                        selectedPlanModel = models.get(which).slug;
+                                        choosePlanModel.setText("مدل انتخاب‌شده: " + models.get(which).displayName);
+                                    }
+                                }).show();
+                        if (selectedPlanModel.isEmpty() && !models.isEmpty()) {
+                            selectedPlanModel = models.get(selected).slug;
+                            choosePlanModel.setText("مدل انتخاب‌شده: " + models.get(selected).displayName);
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(String message) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (fragmentView == null) return;
+                        choosePlanModel.setEnabled(true);
+                        choosePlanModel.setText("انتخاب مدل مجاز حساب ChatGPT");
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_LONG).show();
+                    });
+                }
+            });
+        });
+
         Button summarizeWithPlan = new Button(context);
         summarizeWithPlan.setText("خلاصه‌سازی پیام‌های انتخاب‌شده با سهمیه ChatGPT");
         controlsContainer.addView(summarizeWithPlan, new LinearLayout.LayoutParams(-1, dp(44)));
@@ -227,7 +279,7 @@ public class ChatGPTAssistantActivity extends BaseFragment {
             streamProgress.setPadding(dp(12), dp(10), dp(12), dp(10));
             streamProgress.setText("خلاصه ChatGPT\nدر حال آماده‌سازی...");
             messagesContainer.addView(streamProgress, new LinearLayout.LayoutParams(-1, -2));
-            planTaskClient.runTelegramTask(profile.clientId,
+            planTaskClient.runTelegramTask(profile.clientId, selectedPlanModel,
                     ChatGPTPlanTaskClient.Task.SUMMARIZE_SELECTED_MESSAGES,
                     lastTelegramContext, "", new ChatGPTPlanTaskClient.Callback() {
                         @Override
