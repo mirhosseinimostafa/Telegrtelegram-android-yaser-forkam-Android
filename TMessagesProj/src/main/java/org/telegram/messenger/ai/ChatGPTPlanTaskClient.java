@@ -12,6 +12,9 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -30,18 +33,56 @@ public final class ChatGPTPlanTaskClient {
         default void onProgress(String partialText) {}
     }
 
+    public static final class Model {
+        public final String slug;
+        public final String displayName;
+        public Model(String slug, String displayName) {
+            this.slug = slug;
+            this.displayName = displayName;
+        }
+        @Override public String toString() { return displayName; }
+    }
+
+    public interface ModelsCallback {
+        void onSuccess(List<Model> models);
+        void onError(String message);
+    }
+
     private static final String API_BASE = "https://api.openai.com/v1";
     private final ChatGPTSignInWithChatGPT signIn;
+    private final ChatGPTAssistantPermissions permissions;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public ChatGPTPlanTaskClient(Context context) {
         signIn = new ChatGPTSignInWithChatGPT(context.getApplicationContext());
+        permissions = new ChatGPTAssistantPermissions(context.getApplicationContext());
     }
 
-    public void runTelegramTask(String clientId, Task task, String selectedMessages,
+    public void fetchAvailableModels(String clientId, ModelsCallback callback) {
+        if (!signIn.hasPlanUsageAuthorization(clientId)) {
+            if (callback != null) callback.onError("این حساب مجوز استفاده از سهمیه ChatGPT را نداده است");
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                String token = signIn.getValidAccessToken(clientId);
+                List<Model> models = fetchModels(token);
+                if (callback != null) callback.onSuccess(models);
+            } catch (Exception e) {
+                if (callback != null) callback.onError(e.getMessage() == null
+                        ? "دریافت مدل‌ها ناموفق بود" : e.getMessage());
+            }
+        });
+    }
+
+    public void runTelegramTask(String clientId, String selectedModel, Task task, String selectedMessages,
                                 String userInstruction, Callback callback) {
         if (task == null || selectedMessages == null || selectedMessages.trim().isEmpty()) {
             if (callback != null) callback.onError("محتوای انتخاب‌شده خالی است");
+            return;
+        }
+        if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)) {
+            if (callback != null) callback.onError("مجوز دسترسی به چت‌های انتخاب‌شده فعال نیست");
             return;
         }
         if (!signIn.hasPlanUsageAuthorization(clientId)) {
@@ -50,8 +91,15 @@ public final class ChatGPTPlanTaskClient {
         }
         executor.execute(() -> {
             try {
+                if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)) {
+                    throw new IllegalStateException("مجوز چت‌ها پیش از ارسال لغو شد");
+                }
                 String accessToken = signIn.getValidAccessToken(clientId);
-                String model = fetchFirstAvailableModel(accessToken);
+                String model = selectedModel;
+                if (model == null || model.trim().isEmpty()) model = fetchFirstAvailableModel(accessToken);
+                if (!permissions.isGranted(ChatGPTAssistantPermissions.Capability.SELECTED_CHATS)) {
+                    throw new IllegalStateException("مجوز چت‌ها پیش از ارسال لغو شد");
+                }
                 String taskInstruction;
                 switch (task) {
                     case SUMMARIZE_SELECTED_MESSAGES:
@@ -118,8 +166,8 @@ public final class ChatGPTPlanTaskClient {
         });
     }
 
-    /** Uses the model catalog granted to this connected ChatGPT account; never guesses a model ID. */
-    private static String fetchFirstAvailableModel(String accessToken) throws Exception {
+    /** Returns only models exposed by the connected ChatGPT account for display. */
+    private static List<Model> fetchModels(String accessToken) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(API_BASE + "/models").openConnection();
         try {
             connection.setRequestMethod("GET");
@@ -136,21 +184,27 @@ public final class ChatGPTPlanTaskClient {
             }
             JSONArray models = response.optJSONArray("models");
             if (models == null) models = response.optJSONArray("data");
+            ArrayList<Model> result = new ArrayList<>();
             if (models != null) {
                 for (int i = 0; i < models.length(); i++) {
                     JSONObject item = models.optJSONObject(i);
                     if (item == null) continue;
+                    if (item.has("visibility") && !"list".equalsIgnoreCase(item.optString("visibility"))) continue;
                     String slug = item.optString("slug", item.optString("id", ""));
-                    if (!slug.isEmpty() && (!item.has("visibility")
-                            || "list".equalsIgnoreCase(item.optString("visibility")))) {
-                        return slug;
-                    }
+                    if (slug.isEmpty()) continue;
+                    String label = item.optString("display_name", item.optString("name", slug));
+                    result.add(new Model(slug, label));
                 }
             }
-            throw new IllegalStateException("برای این حساب مدل قابل استفاده‌ای در فهرست مجاز پیدا نشد");
+            if (result.isEmpty()) throw new IllegalStateException("برای این حساب مدل قابل استفاده‌ای در فهرست مجاز پیدا نشد");
+            return Collections.unmodifiableList(result);
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static String fetchFirstAvailableModel(String accessToken) throws Exception {
+        return fetchModels(accessToken).get(0).slug;
     }
 
     /** Consumes SSE deltas and accepts the result only after response.completed. */
