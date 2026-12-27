@@ -88,8 +88,9 @@ public final class ChatGPTSignInWithChatGPT {
     private void beginSignIn(Activity activity, Callback callback) {
         NanoHTTPD server = null;
         try {
-            String existingClientId = secureStore.getCredential("siwc_active");
-            if (existingClientId == null) existingClientId = secureStore.getCredential("siwc_pending_client_id");
+            String activeClientId = secureStore.getCredential("siwc_active");
+            final String existingClientId = activeClientId != null
+                    ? activeClientId : secureStore.getCredential("siwc_pending_client_id");
             JSONObject existingRecord = existingClientId == null ? null : getRecord(existingClientId);
             String expectedSubject = existingRecord == null ? "" : existingRecord.optString("subject", "");
             String state = randomToken(32);
