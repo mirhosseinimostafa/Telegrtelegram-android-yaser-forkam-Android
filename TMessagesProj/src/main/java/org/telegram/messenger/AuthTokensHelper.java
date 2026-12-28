@@ -3,12 +3,9 @@ package org.telegram.messenger;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-
-
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 public class AuthTokensHelper {
@@ -38,7 +35,6 @@ public class AuthTokensHelper {
         SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("saved_tokens", Context.MODE_PRIVATE);
         ArrayList<TLRPC.TL_auth_loggedOut> activeTokens = new ArrayList<>();
         preferences.edit().clear().apply();
-        int date = (int) (System.currentTimeMillis() / 1000L);
         for (int i = 0; i < Math.min(20, tokens.size()); i++) {
             activeTokens.add(tokens.get(i));
         }
@@ -51,7 +47,6 @@ public class AuthTokensHelper {
                 editor.putString("log_out_token_" + i, Utilities.bytesToHex(data.toByteArray()));
             }
             editor.apply();
-            //   BackupAgent.requestBackup(ApplicationLoader.applicationContext);
         }
     }
 
@@ -81,9 +76,6 @@ public class AuthTokensHelper {
     }
 
     public static void saveLogInToken(TLRPC.TL_auth_authorization token) {
-        if (BuildVars.DEBUG_VERSION) {
-            FileLog.d("saveLogInToken " + new String(token.future_auth_token, StandardCharsets.UTF_8));
-        }
         ArrayList<TLRPC.TL_auth_authorization> tokens = getSavedLogInTokens();
         if (tokens == null) {
             tokens = new ArrayList<>();
@@ -108,7 +100,6 @@ public class AuthTokensHelper {
                 editor.putString("log_in_token_" + i, Utilities.bytesToHex(data.toByteArray()));
             }
             editor.apply();
-            BackupAgent.requestBackup();
         }
     }
 
@@ -118,7 +109,6 @@ public class AuthTokensHelper {
         SerializedData data = new SerializedData(response.getObjectSize());
         response.serializeToStream(data);
         preferences.edit().putString("log_out_token_" + count, Utilities.bytesToHex(data.toByteArray())).putInt("count", count + 1).apply();
-        BackupAgent.requestBackup();
     }
 
     public static void clearLogInTokens() {
