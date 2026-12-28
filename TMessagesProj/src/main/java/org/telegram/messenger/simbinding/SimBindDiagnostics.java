@@ -81,7 +81,8 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        return MessagesController.getInstance(account).config.simBindDiagnostics.get();
+        // Privacy hardening: do not collect or upload SIM/carrier diagnostics, even if the server config enables it.
+        return false;
     }
 
     static String newId() {
