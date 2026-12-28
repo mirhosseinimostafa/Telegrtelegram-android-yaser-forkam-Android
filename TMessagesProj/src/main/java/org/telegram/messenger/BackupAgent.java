@@ -1,23 +1,24 @@
 package org.telegram.messenger;
 
 import android.app.backup.BackupAgentHelper;
-import android.app.backup.BackupManager;
-import android.app.backup.SharedPreferencesBackupHelper;
 
+/**
+ * Privacy-hardened backup agent.
+ *
+ * Authentication token preferences are intentionally excluded from Android
+ * cloud/device backup. Telegram sessions remain managed by Telegram's normal
+ * account storage and synchronization flow.
+ */
 public class BackupAgent extends BackupAgentHelper {
-
-    private static BackupManager backupManager;
 
     @Override
     public void onCreate() {
-        SharedPreferencesBackupHelper helper = new SharedPreferencesBackupHelper(this, "saved_tokens", "saved_tokens_login");
-        addHelper("prefs", helper);
+        // No helpers are registered: saved_tokens and saved_tokens_login are
+        // authentication material and must not be copied to backup storage.
     }
 
+    /** Retained for source compatibility; there is no token backup to schedule. */
     public static void requestBackup() {
-        if (backupManager == null) {
-            backupManager = new BackupManager(ApplicationLoader.applicationContext);
-        }
-        backupManager.dataChanged();
+        // Intentionally no-op.
     }
 }
